@@ -1,2 +1,145 @@
 # storage-connectors
-storage connectors for products of apps that matter.
+
+Installable, reusable storage connectors for products of apps that matter. Each connector moves bytes and lists
+files for one kind of storage through a small Java SPI with no Spring, JPA or host dependencies. Applications can
+use connectors as ordinary Maven dependencies, and hosts such as Koonj install them at runtime from signed bundles,
+each in its own class loader.
+
+| Module | Purpose |
+| --- | --- |
+| `storage-connector-api` | The SPI: `ConnectorProvider`, `Connector`, descriptors, capabilities, schemas and credentials. Pure Java 21, no dependencies, semantic versioning (`ConnectorApi.VERSION`). |
+| `storage-connector-testkit` | The conformance kit (TCK). Every connector extends `ConnectorConformanceTest`. |
+| `storage-connector-bundle` | The bundle format: building, Ed25519 signing, verification, the signed catalog index, the child-first `ConnectorClassLoader` and `LoadedConnector`. Also a CLI (`-tool.jar`). |
+| `storage-connector-bundle-maven-plugin` | Builds `<id>-<version>.connector.zip` at `package`, from the module's jar and runtime dependencies. |
+| `connectors/local` | Local directories and NAS mounts. Archive source with symbolic-link stubs. |
+| `connectors/smb` | SMB shares mounted on the host (or UNC paths on Windows). Same behaviour as `local`. |
+| `connectors/s3` | Amazon S3 and S3-compatible stores, with presets `aws`, `minio`, `rustfs`, `scality` and `custom`. Archive target with Glacier restore. |
+| `catalog/` | How releases publish bundles and the signed catalog index. |
+
+## Packages
+
+| Package | Contents |
+| --- | --- |
+| `uk.appsthatmatter.storage.connector.api` | Entry points: `ConnectorProvider`, `Connector`, `Connectors`, `ConnectorApi`, `ConnectorContext`, `ConnectorSettings`, `ConnectorMetrics`, `StorageException` |
+| `….api.descriptor` | `ConnectorDescriptor`, `ConnectorCapabilities`, `Preset`, `CredentialKind`, `StorageKind`, `StubStrategy` |
+| `….api.config` | `ConnectionConfig`, `AccessRole`, `ConfigSchema`, `ConfigField` |
+| `….api.credential` | `CredentialMaterial`, `CredentialUnavailableException` |
+| `….api.storage` | Values connectors read and write: `ScannedFileInfo`, `FileAttributes`, `EntryType`, `StorageTier`, `WriteOptions`, `StorageCapacity`, `StorageLocation`, `Commit` |
+| `….api.util` | `StoragePaths`, `ConnectorVersion` |
+| `….api.internal` | Implementation helpers; not part of the supported API |
+| `uk.appsthatmatter.storage.connector.testkit` | `ConnectorConformanceTest` |
+| `uk.appsthatmatter.storage.connector.bundle` | The bundle format: `BundleWriter`, `BundleVerifier`, `BundleManifest`, `VerifiedBundle` |
+| `….bundle.signing` | `Ed25519Keys`, `TrustedKeys`, `DetachedSignature`, `Hashes` |
+| `….bundle.catalog` | `Catalog` |
+| `….bundle.loader` | `ConnectorClassLoader`, `LoadedConnector` |
+| `….bundle.tool` | `BundleTool` (the CLI) |
+| `….bundle.maven` | The Maven plugin's `BundleMojo` |
+| `uk.appsthatmatter.storage.connector.<id>` | One package per connector: `local`, `smb`, `s3` |
+
+Everything under `…connector.api` is shared with connectors by the host's class loader; everything else inside a
+bundle is private to that connector.
+
+## Using a connector in an application
+
+```xml
+<dependency>
+    <groupId>uk.appsthatmatter</groupId>
+    <artifactId>storage-connector-s3</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+</dependency>
+```
+
+```java
+var config = new ConnectionConfig("archive-1", "minio", "my-bucket", "https://minio.example.com",
+        Map.of("prefix", "team-a"), AccessRole.READ_WRITE);
+var credentials = CredentialMaterial.secrets("access-keys",
+        Map.of("accessKeyId", accessKey, "secretAccessKey", secretKey));
+
+try (Connector s3 = Connectors.open("s3", config, credentials, ConnectorContext.standalone("s3"))) {
+    s3.write("reports/q3.pdf", input, length, StorageTier.COOL);
+    s3.visitFiles("reports", file -> System.out.println(file.path() + " " + file.tier()));
+}
+```
+
+`Connectors.open` validates the configuration against the connector's descriptor, applies the preset's defaults
+and opens the connector. Failures are `StorageException`s with a `reason()` such as `NOT_FOUND`,
+`ACCESS_DENIED`, `CREDENTIALS` or `COLD_STORAGE`, and messages that are safe to show to users.
+
+## The SPI in brief
+
+- **`ConnectorDescriptor`** describes a connector without opening it: id, version, the API version it was built
+  against, presets, `ConnectorCapabilities`, a `ConfigSchema` for non-secret options, `CredentialKind`s whose
+  secret fields are write-only, and identity modes such as `aws-default-chain` or `host`. `toJson()` publishes it
+  with JSON Schema for each form, so hosts can render forms without connector-specific UI code.
+- **`ConnectorCapabilities`** replace "is this object storage?": `StorageKind` (`MOUNTED`, `OBJECT`,
+  `REMOTE_FS`), whether the connector is an archive source and/or target, its `StubStrategy` (`SYMLINK`,
+  `STUB_FILE`, `NONE`), cold tiers, capacity reporting and resumable writes.
+- **`StorageTier`** (`HOT`, `COOL`, `COLD`, `ARCHIVE`) is mapped by each connector to its own storage classes.
+  `WriteOptions` can also carry a provider-specific class, such as S3 `INTELLIGENT_TIERING`.
+- **`CredentialMaterial`** carries already-resolved credentials. Connectors never see wrapping keys, KMS or secret
+  stores, and read secrets through `Secrets.current()` each time they need them, so hosts can rotate them.
+- **`ConnectorContext`** gives connectors a logger, metrics, their own settings (for example S3
+  `max-connections`) and a host allow-list check. Connectors do not read environment variables.
+
+## Writing a connector
+
+1. Add a module under `connectors/` that depends on `storage-connector-api`, with
+   `storage-connector-testkit` in test scope and the bundle plugin in `<build>`. Copy `connectors/local/pom.xml`.
+2. Implement `ConnectorProvider` and `Connector`, and register the provider in
+   `META-INF/services/uk.appsthatmatter.storage.connector.api.ConnectorProvider`.
+3. Read the connector version with `ConnectorVersion.of(MyProvider.class)` from a filtered
+   `connector-version.properties` next to the provider, so the descriptor always matches the Maven version.
+4. Translate SDK exceptions into `StorageException`. Hosts load connectors in isolated class loaders and cannot
+   catch SDK types.
+5. Extend `ConnectorConformanceTest` and point it at a disposable location. Connectors that need a service gate
+   their TCK on environment variables, as `S3ConformanceTest` does, and CI starts the service.
+
+## Bundles
+
+`mvn package` writes `connectors/<id>/target/<id>-<version>.connector.zip`:
+
+```
+connector.json        format, provider class, descriptor, and the SHA-256 of every library
+connector.json.sig    Ed25519 signature over connector.json (absent in unsigned development bundles)
+lib/*.jar             the connector and its runtime dependencies, without storage-connector-api
+```
+
+Bundles are reproducible: entries are sorted and timestamps fixed. Sign them by passing
+`-Dconnector.signing.key=<PEM file or PEM text>`. `BundleVerifier` rejects unexpected entries, duplicates,
+path traversal, oversize content, library hash mismatches, untrusted signers and incompatible API versions, and
+`verifyAndExtract` only creates the target directory once everything checks out. `LoadedConnector` then loads
+the declared provider in a `ConnectorClassLoader` that shares only the JDK and the API package with the host.
+
+```bash
+TOOL=storage-connector-bundle/target/storage-connector-bundle-*-tool.jar
+java -jar $TOOL keygen release-key.pem release-key.pub
+java -jar $TOOL verify --trusted-keys release-key.pub connectors/*/target/*.connector.zip
+```
+
+See [catalog/README.md](catalog/README.md) for releases and the signed catalog index.
+
+## Building and testing
+
+Requires JDK 21 and Maven 3.9.
+
+```bash
+mvn verify
+```
+
+The S3 conformance tests run when an S3-compatible service is available:
+
+```bash
+docker run -d --rm --name s3 -p 4566:4566 -e SERVICES=s3 localstack/localstack:3.8
+curl -X PUT http://127.0.0.1:4566/tck-bucket
+S3_TEST_ENDPOINT=http://127.0.0.1:4566 S3_TEST_BUCKET=tck-bucket \
+S3_TEST_ACCESS_KEY=test S3_TEST_SECRET_KEY=test mvn verify
+```
+
+CI (`.github/workflows/ci.yml`) runs the same build against LocalStack and verifies every bundle.
+
+## Connector guides
+
+- [local](docs/connectors/local.md)
+- [smb](docs/connectors/smb.md)
+- [s3](docs/connectors/s3.md)
+- [Migrating Koonj's built-in connectors](docs/connectors/koonj-migration.md)

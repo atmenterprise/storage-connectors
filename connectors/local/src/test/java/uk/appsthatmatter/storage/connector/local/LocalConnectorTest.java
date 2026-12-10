@@ -1,0 +1,104 @@
+package uk.appsthatmatter.storage.connector.local;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import uk.appsthatmatter.storage.connector.api.Connector;
+import uk.appsthatmatter.storage.connector.api.ConnectorContext;
+import uk.appsthatmatter.storage.connector.api.Connectors;
+import uk.appsthatmatter.storage.connector.api.StorageException;
+import uk.appsthatmatter.storage.connector.api.config.AccessRole;
+import uk.appsthatmatter.storage.connector.api.config.ConnectionConfig;
+import uk.appsthatmatter.storage.connector.api.credential.CredentialMaterial;
+import uk.appsthatmatter.storage.connector.api.storage.EntryType;
+import uk.appsthatmatter.storage.connector.api.storage.ScannedFileInfo;
+import uk.appsthatmatter.storage.connector.api.storage.StorageTier;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class LocalConnectorTest {
+    @TempDir Path root;
+
+    private Connector connector() throws IOException {
+        return Connectors.open(new LocalConnectorProvider(), ConnectionConfig.of(root.toString(), AccessRole.READ_WRITE),
+                CredentialMaterial.none(), ConnectorContext.standalone("local"));
+    }
+
+    @Test
+    void scansBrokenAndDirectoryLinksWithoutFollowingThem() throws IOException {
+        Files.createDirectories(root.resolve("actual"));
+        Files.writeString(root.resolve("actual/file"), "data");
+        Files.createSymbolicLink(root.resolve("shortcut"), Path.of("actual"));
+        Files.createSymbolicLink(root.resolve("broken"), Path.of("missing"));
+        var connector = connector();
+
+        assertThat(connector.listFiles("")).extracting(ScannedFileInfo::path)
+                .containsExactlyInAnyOrder("actual", "actual/file", "shortcut", "broken");
+        assertThat(connector.listFiles("broken")).singleElement()
+                .satisfies(link -> {
+                    assertThat(link.type()).isEqualTo(EntryType.SYMLINK);
+                    assertThat(link.linkTarget()).isEqualTo(root.toRealPath().resolve("missing").toString());
+                });
+        assertThatThrownBy(() -> connector.openRead("shortcut/file", -1)).isInstanceOf(IOException.class);
+    }
+
+    @Test
+    void recognizesAndRestoresPhysicalFallbackStub() throws IOException {
+        Path marker = root.resolve("file.koonj.symlink");
+        Files.writeString(marker, "KOONJ-SYMLINK\ns3://archive/file");
+        var connector = connector();
+        assertThat(connector.readStub("file")).contains("s3://archive/file");
+        assertThat(connector.listFiles("")).singleElement()
+                .satisfies(link -> {
+                    assertThat(link.path()).isEqualTo("file");
+                    assertThat(link.linkTarget()).isEqualTo("s3://archive/file");
+                });
+
+        assertThatThrownBy(() -> connector.restore("file", new ByteArrayInputStream(new byte[]{1}), 1,
+                () -> { throw new IOException("commit failed"); })).hasMessage("commit failed");
+        assertThat(marker).exists();
+        assertThat(root.resolve("file")).doesNotExist();
+
+        connector.write("file", new ByteArrayInputStream(new byte[]{1}), 1, StorageTier.HOT);
+        assertThat(marker).doesNotExist();
+        assertThat(Files.readAllBytes(root.resolve("file"))).containsExactly(1);
+    }
+
+    @Test
+    void archiveStubsUseTheKoonjReferenceAsLinkTarget() throws IOException {
+        Files.writeString(root.resolve("data.bin"), "payload");
+        String reference = "koonj-ref://0f8fad5b-d9cb-469f-a165-70867728950e";
+        connector().writeStub("data.bin", reference, () -> { });
+        assertThat(Files.isSymbolicLink(root.resolve("data.bin"))).isTrue();
+        assertThat(connector().readStub("data.bin")).contains(reference);
+    }
+
+    @Test
+    void rejectsRelativeRootsCredentialsAndMissingDirectories() throws IOException {
+        var provider = new LocalConnectorProvider();
+        assertThat(provider.validate(ConnectionConfig.of("relative/path", AccessRole.READ), CredentialMaterial.none()))
+                .contains("Mounted storage requires an absolute root path");
+        assertThat(provider.validate(ConnectionConfig.of(root.toString(), AccessRole.READ),
+                CredentialMaterial.secrets("access-keys", Map.of())))
+                .contains("Credential kind 'access-keys' is not supported");
+        var missing = provider.open(ConnectionConfig.of(root.resolve("gone").toString(), AccessRole.READ),
+                CredentialMaterial.none(), ConnectorContext.standalone("local"));
+        assertThatThrownBy(missing::checkConnectivity).isInstanceOfSatisfying(StorageException.class,
+                failure -> assertThat(failure.reason()).isEqualTo(StorageException.Reason.NOT_FOUND));
+    }
+
+    @Test
+    void reportsTheRealRootAsAMountedLocation() throws IOException {
+        var location = connector().location();
+        assertThat(location.mounted()).isTrue();
+        assertThat(location.namespace()).isEqualTo("mount");
+        assertThat(location.path()).isEqualTo(root.toRealPath().toString().replace('\\', '/'));
+        assertThat(connector().capacity()).isPresent();
+    }
+}
