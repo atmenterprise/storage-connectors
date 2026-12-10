@@ -1,16 +1,16 @@
 # local connector
 
-Directories on the host: local disks and NAS mounts. It is the archive source for mounted storage, and Koonj builds
+Directories on the host: local disks, NAS and NFS mounts. It is the archive source for mounted storage, and Koonj builds
 it in because FUSE and Samba rely on it.
 
 | | |
 | --- | --- |
 | Id | `local` |
-| Presets | `local` (local directory), `nas` (NAS mount) |
+| Presets | `local` (local directory), `nas` (NAS mount), `nfs` (NFS mount) |
 | Kind | `MOUNTED`; archive source and recall target |
 | Stubs | `SYMLINK`: an archived file becomes a link to `koonj-ref://<uuid>` |
 | Location | The absolute path of the root directory |
-| Options | None |
+| Options | `verifyNfsMount` (default `false`; `true` for the `nfs` preset) |
 | Credentials | None. The connector uses the host process's own filesystem identity (`host`). |
 
 ## Behaviour
@@ -26,6 +26,17 @@ it in because FUSE and Samba rely on it.
   same canonical reference. A `<name>.koonj.symlink` marker file holding `KOONJ-SYMLINK\ns3://...` is also
   recognised as a stub on filesystems without links.
 - `capacity()` reports the file store's total, used and available space.
+
+## NFS
+
+NFS shares are mounted by the host's operating system, so the `nfs` preset is the `local` connector with one
+extra check: `verifyNfsMount`. When it is on, the root must be on a filesystem whose type starts with `nfs`
+(`nfs`, `nfs4`), as `/proc/mounts` or the platform equivalent reports it. If the share is not mounted, the empty
+mount-point directory underneath would otherwise look like a storage location whose files were all deleted.
+
+The type is checked when the connector first resolves its root, and again on every `checkConnectivity` and
+`testAccess`. A mismatch fails with `INVALID_CONFIGURATION`: "Expected a nfs mount at the storage root but found
+ext4". FUSE and Samba work as they do for `local`.
 
 ## Least privilege
 

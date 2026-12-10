@@ -25,19 +25,36 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Create the conformance bucket
+      # Both emulators need arguments, which service containers cannot pass.
+      - name: Start fake-gcs-server and Azurite
+        run: |
+          docker run -d --name fake-gcs -p 4443:4443 fsouza/fake-gcs-server:1.52.2 \
+            -scheme http -port 4443 -public-host 127.0.0.1:4443
+          docker run -d --name azurite -p 10000:10000 --entrypoint azurite-blob \
+            mcr.microsoft.com/azure-storage/azurite:3.35.0 --blobHost 0.0.0.0 --skipApiVersionCheck
+      - name: Create the conformance buckets
         run: |
           for i in $(seq 1 30); do
             curl -fs http://127.0.0.1:4566/_localstack/health | grep -q '"s3": "\(available\|running\)"' && break
             sleep 2
           done
           curl -fsS -X PUT http://127.0.0.1:4566/tck-bucket
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:4443/storage/v1/b >/dev/null && break; sleep 2; done
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{"name":"tck-bucket"}' \
+            http://127.0.0.1:4443/storage/v1/b
       - name: Build, unit tests and connector TCK
         env:
           S3_TEST_ENDPOINT: http://127.0.0.1:4566
           S3_TEST_BUCKET: tck-bucket
           S3_TEST_ACCESS_KEY: test
           S3_TEST_SECRET_KEY: test
+          GCS_TEST_ENDPOINT: http://127.0.0.1:4443
+          GCS_TEST_BUCKET: tck-bucket
+          # Azurite's well-known development account key; not a secret. The test creates the container.
+          AZURE_TEST_ENDPOINT: http://127.0.0.1:10000/devstoreaccount1
+          AZURE_TEST_CONTAINER: tck-container
+          AZURE_TEST_ACCOUNT: devstoreaccount1
+          AZURE_TEST_KEY: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
         run: mvn -B -ntp verify
       - name: Verify bundles
         run: |

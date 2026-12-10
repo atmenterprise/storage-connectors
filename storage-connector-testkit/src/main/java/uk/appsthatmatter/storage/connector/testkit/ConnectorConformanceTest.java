@@ -13,9 +13,11 @@ import uk.appsthatmatter.storage.connector.api.config.ConnectionConfig;
 import uk.appsthatmatter.storage.connector.api.credential.CredentialMaterial;
 import uk.appsthatmatter.storage.connector.api.descriptor.StubStrategy;
 import uk.appsthatmatter.storage.connector.api.storage.EntryType;
+import uk.appsthatmatter.storage.connector.api.storage.ProviderChecksum;
 import uk.appsthatmatter.storage.connector.api.storage.ScannedFileInfo;
 import uk.appsthatmatter.storage.connector.api.storage.StorageTier;
 import uk.appsthatmatter.storage.connector.api.storage.WriteOptions;
+import uk.appsthatmatter.storage.connector.api.util.Checksums;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -87,6 +89,13 @@ public abstract class ConnectorConformanceTest {
         return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
     }
 
+    private static List<ProviderChecksum> checksumsOf(String text) throws IOException {
+        var tracking = Checksums.track(bytes(text),
+                List.of(ProviderChecksum.MD5, ProviderChecksum.CRC32C, ProviderChecksum.SHA256));
+        tracking.transferTo(java.io.OutputStream.nullOutputStream());
+        return tracking.checksums();
+    }
+
     private static String read(Connector connector, String path, long size) throws IOException {
         try (InputStream stream = connector.openRead(path, size)) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
@@ -140,6 +149,8 @@ public abstract class ConnectorConformanceTest {
             assertThat(info.lastModifiedAt()).isNotNull();
         });
         assertThat(connector.attributes(file)).isNotNull();
+        assertThat(Checksums.mismatches(checksumsOf("hello"), connector.providerChecksums(file)))
+                .as("provider checksums match the written bytes").isEmpty();
 
         connector.write(file, bytes("replaced"), 8, WriteOptions.DEFAULT);
         assertThat(read(connector, file, 8)).isEqualTo("replaced");

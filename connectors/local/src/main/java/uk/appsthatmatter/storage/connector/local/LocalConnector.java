@@ -60,11 +60,50 @@ public class LocalConnector implements Connector {
     private final Path configuredRoot;
     private final AccessRole access;
     private final System.Logger log;
+    private final String requiredFilesystem;
+    private final FilesystemType filesystemType;
+    private volatile boolean filesystemVerified;
+
+    /** Reports the type of the filesystem holding a path, such as {@code nfs}, {@code nfs4} or {@code ext4}. */
+    @FunctionalInterface
+    interface FilesystemType {
+        String of(Path path) throws IOException;
+    }
 
     public LocalConnector(Path configuredRoot, AccessRole access, ConnectorContext context) {
+        this(configuredRoot, access, context, null);
+    }
+
+    /**
+     * @param requiredFilesystem when set, the root must be on a filesystem whose type starts with this value, for
+     *                           example {@code nfs}, which matches {@code nfs} and {@code nfs4}
+     */
+    public LocalConnector(Path configuredRoot, AccessRole access, ConnectorContext context, String requiredFilesystem) {
+        this(configuredRoot, access, context, requiredFilesystem, path -> Files.getFileStore(path).type());
+    }
+
+    LocalConnector(Path configuredRoot, AccessRole access, ConnectorContext context, String requiredFilesystem,
+                   FilesystemType filesystemType) {
         this.configuredRoot = configuredRoot;
         this.access = access;
         this.log = context.logger();
+        this.requiredFilesystem = requiredFilesystem;
+        this.filesystemType = filesystemType;
+    }
+
+    /**
+     * Checks the mount type once per connector, and again on every connectivity or access check, so an unmounted
+     * share is not silently replaced by the empty directory underneath it.
+     */
+    private void verifyFilesystem(Path root, boolean always) throws IOException {
+        if (requiredFilesystem == null || (filesystemVerified && !always)) return;
+        String type = filesystemType.of(root);
+        if (type == null || !type.toLowerCase(java.util.Locale.ROOT).startsWith(requiredFilesystem)) {
+            filesystemVerified = false;
+            throw new StorageException(StorageException.Reason.INVALID_CONFIGURATION,
+                    "Expected a " + requiredFilesystem + " mount at the storage root but found " + type);
+        }
+        filesystemVerified = true;
     }
 
     /** The real path of the root directory, after resolving links. */
@@ -78,6 +117,7 @@ public class LocalConnector implements Connector {
         if (!Files.isDirectory(root)) {
             throw new StorageException(StorageException.Reason.INVALID_CONFIGURATION, "Storage root must be a directory");
         }
+        verifyFilesystem(root, false);
         return root;
     }
 
@@ -100,7 +140,9 @@ public class LocalConnector implements Connector {
 
     @Override
     public void checkConnectivity() throws IOException {
-        checkReadable(root());
+        Path root = root();
+        verifyFilesystem(root, true);
+        checkReadable(root);
     }
 
     @Override
@@ -122,6 +164,7 @@ public class LocalConnector implements Connector {
     @Override
     public void testAccess() throws IOException {
         Path root = root();
+        verifyFilesystem(root, true);
         checkReadable(root);
         if (access.writes()) Files.delete(Files.createTempFile(root, TEMP_PREFIX, TEMP_SUFFIX));
     }

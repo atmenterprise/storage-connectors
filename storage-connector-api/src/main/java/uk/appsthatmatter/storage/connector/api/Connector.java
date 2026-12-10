@@ -2,6 +2,7 @@ package uk.appsthatmatter.storage.connector.api;
 
 import uk.appsthatmatter.storage.connector.api.storage.Commit;
 import uk.appsthatmatter.storage.connector.api.storage.FileAttributes;
+import uk.appsthatmatter.storage.connector.api.storage.ProviderChecksum;
 import uk.appsthatmatter.storage.connector.api.storage.ScannedFileInfo;
 import uk.appsthatmatter.storage.connector.api.storage.StorageCapacity;
 import uk.appsthatmatter.storage.connector.api.storage.StorageLocation;
@@ -68,6 +69,14 @@ public interface Connector extends AutoCloseable {
 
     default FileAttributes attributes(String path) throws IOException {
         return FileAttributes.EMPTY;
+    }
+
+    /**
+     * Checksums the provider keeps for the file at {@code path}, if any. Hosts compare them with their own
+     * checksums (see {@link uk.appsthatmatter.storage.connector.api.util.Checksums#mismatches}). Since API 1.1.
+     */
+    default List<ProviderChecksum> providerChecksums(String path) throws IOException {
+        return List.of();
     }
 
     /**

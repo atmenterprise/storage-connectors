@@ -11,9 +11,11 @@ each in its own class loader.
 | `storage-connector-testkit` | The conformance kit (TCK). Every connector extends `ConnectorConformanceTest`. |
 | `storage-connector-bundle` | The bundle format: building, Ed25519 signing, verification, the signed catalog index, the child-first `ConnectorClassLoader` and `LoadedConnector`. Also a CLI (`-tool.jar`). |
 | `storage-connector-bundle-maven-plugin` | Builds `<id>-<version>.connector.zip` at `package`, from the module's jar and runtime dependencies. |
-| `connectors/local` | Local directories and NAS mounts. Archive source with symbolic-link stubs. |
+| `connectors/local` | Local directories, NAS and NFS mounts. Archive source with symbolic-link stubs. |
 | `connectors/smb` | SMB shares mounted on the host (or UNC paths on Windows). Same behaviour as `local`. |
 | `connectors/s3` | Amazon S3 and S3-compatible stores, with presets `aws`, `minio`, `rustfs`, `scality` and `custom`. Archive target with Glacier restore. |
+| `connectors/gcs` | Google Cloud Storage. Archive target with resumable, CRC32C-checked uploads. |
+| `connectors/azure-blob` | Azure Blob Storage and ADLS Gen2 (presets `blob`, `adls-gen2`). Archive target with parallel block uploads and Archive-tier rehydration. |
 | `catalog/` | How releases publish bundles and the signed catalog index. |
 
 ## Packages
@@ -34,7 +36,7 @@ each in its own class loader.
 | `….bundle.loader` | `ConnectorClassLoader`, `LoadedConnector` |
 | `….bundle.tool` | `BundleTool` (the CLI) |
 | `….bundle.maven` | The Maven plugin's `BundleMojo` |
-| `uk.appsthatmatter.storage.connector.<id>` | One package per connector: `local`, `smb`, `s3` |
+| `uk.appsthatmatter.storage.connector.<id>` | One package per connector: `local`, `smb`, `s3`, `gcs`, `azure` |
 
 Everything under `…connector.api` is shared with connectors by the host's class loader; everything else inside a
 bundle is private to that connector.
@@ -76,6 +78,9 @@ and opens the connector. Failures are `StorageException`s with a `reason()` such
   `STUB_FILE`, `NONE`), cold tiers, capacity reporting and resumable writes.
 - **`StorageTier`** (`HOT`, `COOL`, `COLD`, `ARCHIVE`) is mapped by each connector to its own storage classes.
   `WriteOptions` can also carry a provider-specific class, such as S3 `INTELLIGENT_TIERING`.
+- **`providerChecksums(path)`** (API 1.1) returns checksums the provider keeps, such as a GCS object's CRC32C or an
+  Azure blob's MD5. Hosts keep their own checksum as the source of truth and compare with
+  `Checksums.mismatches`. `StagedData` helps connectors stage uploads and compute checksums on the way.
 - **`CredentialMaterial`** carries already-resolved credentials. Connectors never see wrapping keys, KMS or secret
   stores, and read secrets through `Secrets.current()` each time they need them, so hosts can rotate them.
 - **`ConnectorContext`** gives connectors a logger, metrics, their own settings (for example S3
@@ -135,11 +140,31 @@ S3_TEST_ENDPOINT=http://127.0.0.1:4566 S3_TEST_BUCKET=tck-bucket \
 S3_TEST_ACCESS_KEY=test S3_TEST_SECRET_KEY=test mvn verify
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same build against LocalStack and verifies every bundle.
+The GCS and Azure Blob conformance tests run against fake-gcs-server and Azurite:
+
+```bash
+docker run -d --rm --name gcs -p 4443:4443 fsouza/fake-gcs-server:1.52.2 \
+  -scheme http -port 4443 -public-host 127.0.0.1:4443
+curl -X POST -H 'Content-Type: application/json' -d '{"name":"tck-bucket"}' http://127.0.0.1:4443/storage/v1/b
+docker run -d --rm --name azurite -p 10000:10000 --entrypoint azurite-blob \
+  mcr.microsoft.com/azure-storage/azurite:3.35.0 --blobHost 0.0.0.0 --skipApiVersionCheck
+GCS_TEST_ENDPOINT=http://127.0.0.1:4443 GCS_TEST_BUCKET=tck-bucket \
+AZURE_TEST_ENDPOINT=http://127.0.0.1:10000/devstoreaccount1 AZURE_TEST_CONTAINER=tck-container \
+AZURE_TEST_ACCOUNT=devstoreaccount1 \
+AZURE_TEST_KEY='Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==' mvn verify
+```
+
+(That key is Azurite's published development key.) The ADLS Gen2 tests need a real account; see
+[azure-blob](docs/connectors/azure-blob.md#testing).
+
+CI (`.github/workflows/ci.yml`) runs the same build against LocalStack, fake-gcs-server and Azurite, and verifies
+every bundle.
 
 ## Connector guides
 
 - [local](docs/connectors/local.md)
 - [smb](docs/connectors/smb.md)
 - [s3](docs/connectors/s3.md)
+- [gcs](docs/connectors/gcs.md)
+- [azure-blob](docs/connectors/azure-blob.md)
 - [Migrating Koonj's built-in connectors](docs/connectors/koonj-migration.md)

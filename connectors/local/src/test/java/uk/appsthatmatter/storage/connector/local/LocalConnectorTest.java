@@ -101,4 +101,38 @@ class LocalConnectorTest {
         assertThat(location.path()).isEqualTo(root.toRealPath().toString().replace('\\', '/'));
         assertThat(connector().capacity()).isPresent();
     }
+
+    @Test
+    void nfsPresetRefusesARootThatIsNotAnNfsMount() throws IOException {
+        var provider = new LocalConnectorProvider();
+        var config = new ConnectionConfig(null, "nfs", root.toString(), null, Map.of(), AccessRole.READ_WRITE);
+        assertThat(Connectors.withPresetDefaults(provider.descriptor(), config).options())
+                .containsEntry(LocalConnectorProvider.VERIFY_NFS_MOUNT, true);
+        try (var connector = Connectors.open(provider, config, CredentialMaterial.none(), ConnectorContext.standalone("local"))) {
+            // The temporary directory is on a local filesystem, as an unmounted NFS share's mount point would be.
+            assertThatThrownBy(connector::checkConnectivity).isInstanceOfSatisfying(StorageException.class, failure -> {
+                assertThat(failure.reason()).isEqualTo(StorageException.Reason.INVALID_CONFIGURATION);
+                assertThat(failure).hasMessageStartingWith("Expected a nfs mount at the storage root");
+            });
+            assertThatThrownBy(() -> connector.listFiles("")).isInstanceOf(StorageException.class);
+        }
+    }
+
+    @Test
+    void nfsCheckAcceptsNfsVersionsAndRechecksOnHealthChecks() throws IOException {
+        var types = new java.util.ArrayDeque<>(java.util.List.of("nfs4", "nfs", "apfs"));
+        var connector = new LocalConnector(root, AccessRole.READ_WRITE, ConnectorContext.standalone("local"), "nfs",
+                path -> types.removeFirst());
+        connector.write("a.txt", new ByteArrayInputStream(new byte[]{1}), 1, StorageTier.HOT);
+        connector.listFiles("");
+        connector.checkConnectivity();
+        assertThatThrownBy(connector::testAccess).hasMessageContaining("found apfs");
+    }
+
+    @Test
+    void plainLocalConnectionsDoNotCheckTheFilesystem() throws IOException {
+        var connector = new LocalConnector(root, AccessRole.READ_WRITE, ConnectorContext.standalone("local"), null,
+                path -> { throw new AssertionError("not checked"); });
+        connector.checkConnectivity();
+    }
 }
