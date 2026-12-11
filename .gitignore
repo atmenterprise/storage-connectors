@@ -26,3 +26,6 @@ replay_pid*
 # Maven
 target/
 /.idea
+
+# Signing keys never belong in the repository (catalog/release-keys.pub is public and is committed).
+*.pem

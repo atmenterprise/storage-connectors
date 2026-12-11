@@ -13,14 +13,18 @@ import uk.appsthatmatter.storage.connector.bundle.signing.TrustedKeys;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.PrivateKey;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
 
 /**
  * The release index hosts read to offer connectors for installation: {@code catalog.json}, signed in
@@ -65,13 +69,54 @@ public record Catalog(Instant generatedAt, List<Entry> connectors) {
 
     /** Builds a catalog from bundle files, each verified first. Bundle URLs are {@code baseUrl + file name}. */
     public static Catalog fromBundles(List<Path> bundles, String baseUrl, BundleVerifier verifier) throws IOException {
+        String prefix = baseUrl == null || baseUrl.isEmpty() || baseUrl.endsWith("/") ? Objects.toString(baseUrl, "") : baseUrl + "/";
+        return fromBundles(bundles, (bundle, file) -> prefix + file, verifier);
+    }
+
+    /**
+     * Builds a catalog from bundle files, each verified first, with each bundle's URL from {@code url}, given the
+     * verified bundle and its file name.
+     */
+    public static Catalog fromBundles(List<Path> bundles, BiFunction<VerifiedBundle, String, String> url,
+                                      BundleVerifier verifier) throws IOException {
         var entries = new ArrayList<Entry>();
         for (Path bundle : bundles) {
             VerifiedBundle verified = verifier.verify(Files.readAllBytes(bundle));
-            String prefix = baseUrl == null || baseUrl.isEmpty() || baseUrl.endsWith("/") ? Objects.toString(baseUrl, "") : baseUrl + "/";
-            entries.add(Entry.of(verified, prefix + bundle.getFileName()));
+            entries.add(Entry.of(verified, url.apply(verified, bundle.getFileName().toString())));
         }
         return new Catalog(Instant.now(), entries);
+    }
+
+    /**
+     * Expands a bundle URL template such as
+     * {@code https://github.com/owner/repo/releases/download/v{version}/{file}}. Placeholders are {@code {id}},
+     * {@code {version}} and {@code {file}}; values are URL-path encoded.
+     */
+    public static String expand(String template, VerifiedBundle bundle, String file) {
+        return template.replace("{id}", pathSegment(bundle.manifest().id()))
+                .replace("{version}", pathSegment(bundle.manifest().version()))
+                .replace("{file}", pathSegment(file));
+    }
+
+    private static String pathSegment(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    /**
+     * Adds {@code additions} to this catalog, keeping every version already listed. Published versions never change:
+     * a version listed in both with a different SHA-256 is refused.
+     */
+    public Catalog merge(Catalog additions) throws BundleException {
+        var merged = new LinkedHashMap<String, Entry>();
+        for (Entry entry : connectors) merged.put(entry.id() + "@" + entry.version(), entry);
+        for (Entry entry : additions.connectors()) {
+            Entry existing = merged.putIfAbsent(entry.id() + "@" + entry.version(), entry);
+            if (existing != null && !existing.sha256().equals(entry.sha256())) {
+                throw new BundleException("Connector " + entry.id() + " " + entry.version()
+                        + " is already published with different contents; release a new version");
+            }
+        }
+        return new Catalog(Instant.now(), List.copyOf(merged.values()));
     }
 
     /** Writes {@code catalog.json} and, when {@code signingKey} is set, {@code catalog.json.sig} to {@code directory}. */

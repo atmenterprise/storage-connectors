@@ -42,6 +42,8 @@ jobs:
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:4443/storage/v1/b >/dev/null && break; sleep 2; done
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"name":"tck-bucket"}' \
             http://127.0.0.1:4443/storage/v1/b
+      - name: Catalog page tests
+        run: node --test site/catalog.test.mjs
       - name: Build, unit tests and connector TCK
         env:
           S3_TEST_ENDPOINT: http://127.0.0.1:4566

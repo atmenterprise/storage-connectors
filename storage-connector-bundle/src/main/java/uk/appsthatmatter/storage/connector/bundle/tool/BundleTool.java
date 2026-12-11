@@ -19,7 +19,12 @@ import java.util.List;
  * <pre>
  * keygen  &lt;private-key.pem&gt; &lt;public-key.pem&gt;
  * verify  [--trusted-keys FILE] [--allow-unsigned] &lt;bundle.zip&gt;...
- * catalog --out DIR [--base-url URL] [--signing-key FILE] [--trusted-keys FILE] [--allow-unsigned] &lt;bundle.zip&gt;...
+ * catalog --out DIR [--base-url URL | --url-template TEMPLATE] [--merge CATALOG] [--signing-key FILE]
+ *         [--trusted-keys FILE] [--allow-unsigned] &lt;bundle.zip&gt;...
+ * </pre>
+ * {@code --url-template} sets each bundle's URL, with {@code {id}}, {@code {version}} and {@code {file}} placeholders.
+ * {@code --merge} adds the bundles to a published catalog, whose signature ({@code CATALOG.sig}) is verified first.
+ * <pre>
  * </pre>
  */
 public final class BundleTool {
@@ -62,8 +67,21 @@ public final class BundleTool {
             }
             case "catalog" -> {
                 if (options.out == null || options.files.isEmpty()) return usage(out);
-                var catalog = Catalog.fromBundles(options.files.stream().map(Path::of).toList(), options.baseUrl,
-                        options.verifier());
+                if (options.baseUrl != null && options.urlTemplate != null) {
+                    throw new IllegalArgumentException("use either --base-url or --url-template");
+                }
+                var bundles = options.files.stream().map(Path::of).toList();
+                var catalog = options.urlTemplate != null
+                        ? Catalog.fromBundles(bundles, (bundle, file) -> Catalog.expand(options.urlTemplate, bundle, file), options.verifier())
+                        : Catalog.fromBundles(bundles, options.baseUrl, options.verifier());
+                if (options.merge != null) {
+                    Path previous = Path.of(options.merge);
+                    Path signature = previous.resolveSibling(previous.getFileName() + ".sig");
+                    var published = Catalog.parse(Files.readAllBytes(previous),
+                            Files.exists(signature) ? Files.readAllBytes(signature) : null,
+                            options.trustedKeys(), options.allowUnsigned);
+                    catalog = published.merge(catalog);
+                }
                 var key = options.signingKey == null ? null
                         : Ed25519Keys.privateKey(Files.readString(Path.of(options.signingKey)));
                 catalog.write(Path.of(options.out), key);
@@ -82,7 +100,8 @@ public final class BundleTool {
                 usage:
                   keygen  <private-key.pem> <public-key.pem>
                   verify  [--trusted-keys FILE] [--allow-unsigned] <bundle.zip>...
-                  catalog --out DIR [--base-url URL] [--signing-key FILE] [--trusted-keys FILE] [--allow-unsigned] <bundle.zip>...""");
+                  catalog --out DIR [--base-url URL | --url-template TEMPLATE] [--merge CATALOG] [--signing-key FILE]
+                          [--trusted-keys FILE] [--allow-unsigned] <bundle.zip>...""");
         return 2;
     }
 
@@ -91,6 +110,8 @@ public final class BundleTool {
         String trustedKeys;
         String signingKey;
         String baseUrl;
+        String urlTemplate;
+        String merge;
         String out;
         boolean allowUnsigned;
 
@@ -101,6 +122,8 @@ public final class BundleTool {
                     case "--trusted-keys" -> trustedKeys = value(args, ++i, arg);
                     case "--signing-key" -> signingKey = value(args, ++i, arg);
                     case "--base-url" -> baseUrl = value(args, ++i, arg);
+                    case "--url-template" -> urlTemplate = value(args, ++i, arg);
+                    case "--merge" -> merge = value(args, ++i, arg);
                     case "--out" -> out = value(args, ++i, arg);
                     case "--allow-unsigned" -> allowUnsigned = true;
                     default -> {
@@ -112,8 +135,11 @@ public final class BundleTool {
         }
 
         BundleVerifier verifier() throws IOException {
-            TrustedKeys keys = trustedKeys == null ? TrustedKeys.NONE : TrustedKeys.parse(Files.readString(Path.of(trustedKeys)));
-            return new BundleVerifier(keys, allowUnsigned);
+            return new BundleVerifier(trustedKeys(), allowUnsigned);
+        }
+
+        TrustedKeys trustedKeys() throws IOException {
+            return trustedKeys == null ? TrustedKeys.NONE : TrustedKeys.parse(Files.readString(Path.of(trustedKeys)));
         }
 
         private static String value(List<String> args, int index, String option) {

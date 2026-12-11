@@ -5,6 +5,9 @@ files for one kind of storage through a small Java SPI with no Spring, JPA or ho
 use connectors as ordinary Maven dependencies, and hosts such as Koonj install them at runtime from signed bundles,
 each in its own class loader.
 
+**Download connectors:** the [connector catalog](https://atmenterprise.github.io/storage-connectors/) lists every
+signed bundle and version, with download links to the GitHub release assets.
+
 | Module | Purpose |
 | --- | --- |
 | `storage-connector-api` | The SPI: `ConnectorProvider`, `Connector`, descriptors, capabilities, schemas and credentials. Pure Java 21, no dependencies, semantic versioning (`ConnectorApi.VERSION`). |
@@ -16,7 +19,8 @@ each in its own class loader.
 | `connectors/s3` | Amazon S3 and S3-compatible stores, with presets `aws`, `minio`, `rustfs`, `scality` and `custom`. Archive target with Glacier restore. |
 | `connectors/gcs` | Google Cloud Storage. Archive target with resumable, CRC32C-checked uploads. |
 | `connectors/azure-blob` | Azure Blob Storage and ADLS Gen2 (presets `blob`, `adls-gen2`). Archive target with parallel block uploads and Archive-tier rehydration. |
-| `catalog/` | How releases publish bundles and the signed catalog index. |
+| `catalog/` | How releases publish bundles and the signed catalog index, and the release public key. |
+| `site/` | The public catalog page, deployed to GitHub Pages with the catalog. |
 
 ## Packages
 

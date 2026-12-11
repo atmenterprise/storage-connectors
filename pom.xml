@@ -32,6 +32,15 @@
         <module>connectors/azure-blob</module>
     </modules>
 
+    <!-- Maven artifacts for developers. End users download bundles from GitHub releases (see catalog/README.md). -->
+    <distributionManagement>
+        <repository>
+            <id>github</id>
+            <name>GitHub Packages</name>
+            <url>https://maven.pkg.github.com/atmenterprise/storage-connectors</url>
+        </repository>
+    </distributionManagement>
+
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

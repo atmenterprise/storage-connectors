@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storage connectors catalog</title>
+  <meta name="description" content="Signed storage connector bundles: download them one at a time, or point Koonj at the catalog.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="catalog.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#connectors">Skip to connectors</a>
+  <header class="page">
+    <div class="wrap">
+      <h1>Storage connectors</h1>
+      <p class="lede">Signed connector bundles for Koonj and other hosts of the storage connector API. Download a
+        bundle on its own, or let Koonj install from this catalog.</p>
+      <p class="muted" id="generated"></p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="setup" aria-labelledby="setup-title">
+      <h2 id="setup-title">Use this catalog in Koonj</h2>
+      <p>Koonj checks the catalog's signature, the SHA-256 of each download and the bundle's own signature.</p>
+      <dl>
+        <dt>Catalog URL</dt>
+        <dd><code data-catalog-url></code> <button type="button" class="link" data-copy="@catalog">Copy</button></dd>
+        <dt>Release key</dt>
+        <dd><a data-keys-url href="release-keys.pub">release-keys.pub</a>. Set <code>KOONJ_CONNECTOR_TRUSTED_KEYS</code> to the base64 line between its BEGIN and END markers.</dd>
+      </dl>
+      <details>
+        <summary>Install a downloaded bundle by hand</summary>
+        <ol>
+          <li>Compare the file's SHA-256 with the one listed here: <code>shasum -a 256 &lt;file&gt;.connector.zip</code></li>
+          <li>In Koonj, open <strong>Administration → Connectors</strong> and choose <strong>Upload bundle</strong>.</li>
+          <li>Enable the connector in each project that needs it.</li>
+        </ol>
+      </details>
+    </section>
+
+    <div class="toolbar">
+      <label for="search">Filter connectors</label>
+      <input id="search" type="search" placeholder="Name, preset or capability" autocomplete="off">
+    </div>
+    <p id="status" role="status" aria-live="polite">Loading the catalog…</p>
+    <div id="connectors"></div>
+  </main>
+
+  <footer class="wrap muted">
+    <p>Bundles are downloaded from this repository's GitHub releases. Published versions never change.</p>
+  </footer>
+</body>
+</html>
