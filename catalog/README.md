@@ -31,21 +31,29 @@ check the bundle's own signature, so a compromised download location cannot subs
 3. Commit `catalog/release-keys.pub`. Hosts trust it, and the release workflow verifies every bundle and the
    published catalog against it.
 4. In the repository settings, under **Pages**, set the source to **GitHub Actions**.
+5. To release by pushing tags as well, open **Settings → Environments → github-pages** and add the rule `v*` (type
+   Tag) under **Deployment branches and tags**. By default that environment accepts only the default branch, so a tag
+   push fails at "Tag … is not allowed to deploy". Releases started with **Run workflow** from `main` don't need it.
 
 To rotate the key, add the new public key to `release-keys.pub` (it may hold several PEM blocks), release with the new
 private key, and remove the old public key once hosts trust the new one.
 
 ## Releasing
 
-Push a version tag. [`release.yml`](../.github/workflows/release.yml) does the rest:
+Open **Actions → Release → Run workflow**, keep the branch on `main`, enter the version (such as `0.2.0`, or
+`0.2.0-rc.1` for a pre-release) and choose **Run workflow**. Or push a version tag:
 
 ```bash
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-1. Sets every module to the tag's version, builds and tests, signs each bundle and publishes the Maven artifacts.
-2. Verifies the bundles against `release-keys.pub` and creates the GitHub release with them attached.
-3. Merges the bundles into the published catalog, after checking that catalog's signature, signs the result and
+[`release.yml`](../.github/workflows/release.yml) then:
+
+1. Checks the version; a manual run refuses one that is already tagged, so a released version is never rebuilt.
+2. Sets every module to that version, builds and tests, signs each bundle and publishes the Maven artifacts.
+3. Verifies the bundles against `release-keys.pub` and creates the GitHub release with them attached; a manual run
+   creates the tag `v<version>` on the commit it built.
+4. Merges the bundles into the published catalog, after checking that catalog's signature, signs the result and
    deploys it to GitHub Pages with the catalog page.
 
 Published versions never change. A version already in the catalog with a different SHA-256 fails the release; release

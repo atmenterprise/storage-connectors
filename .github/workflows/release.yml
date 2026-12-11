@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes connector bundles for a version tag such as v0.2.0:
+# Publishes connector bundles for a version such as 0.2.0. Start it from Actions → Release → Run workflow with the
+# version (it tags the commit it built), or by pushing a tag such as v0.2.0. It publishes:
 #   - Maven artifacts to GitHub Packages, for developers;
 #   - signed bundles as assets of the GitHub release, where end users and Koonj download them, with the bundle
 #     tool (storage-connector-bundle-<version>-tool.jar) so anyone can verify a download;
@@ -9,6 +10,12 @@ name: Release
 # catalog/release-keys.pub, and Pages set to deploy from GitHub Actions. See catalog/README.md.
 
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, such as 0.2.0 or 0.2.0-rc.1 (a pre-release). The tag v<version> is created.'
+        required: true
+        type: string
   push:
     tags: ['v*']
 
@@ -30,6 +37,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # to check that the tag is new
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -47,10 +56,18 @@ jobs:
       - name: Check the release inputs
         env:
           CONNECTOR_SIGNING_KEY: ${{ secrets.CONNECTOR_SIGNING_KEY }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            VERSION="${INPUT_VERSION#v}"
+            if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+              echo "::error::v$VERSION is already released; published versions never change, so choose a new version"; exit 1
+            fi
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || [[ "$VERSION" == *SNAPSHOT* ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME is not a release version such as v1.2.0 or v1.2.0-rc.1"; exit 1
+            echo "::error::$VERSION is not a release version such as 1.2.0 or 1.2.0-rc.1"; exit 1
           fi
           if ! grep -q 'BEGIN PUBLIC KEY' catalog/release-keys.pub 2>/dev/null; then
             echo "::error::Commit the release public key to catalog/release-keys.pub"; exit 1
@@ -59,6 +76,7 @@ jobs:
             echo "::error::Set the CONNECTOR_SIGNING_KEY secret"; exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
 
       - name: Set the version
         run: mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false -DprocessAllModules
@@ -114,7 +132,10 @@ jobs:
         run: |
           prerelease=""
           [[ "$VERSION" == *-* ]] && prerelease="--prerelease"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes $prerelease \
+          # A manual run tags the commit it built; a tag push already has its tag.
+          tag="--verify-tag"
+          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && tag="--target $GITHUB_SHA"
+          gh release create "$TAG" $tag --generate-notes $prerelease \
             --title "Storage connectors $VERSION" \
             dist/*.connector.zip pages-dist/catalog.json pages-dist/catalog.json.sig catalog/release-keys.pub \
             "$TOOL"
