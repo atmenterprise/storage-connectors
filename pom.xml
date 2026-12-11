@@ -13,13 +13,6 @@
     <description>Installable, reusable storage connectors for products of apps that matter.</description>
     <url>https://github.com/atmenterprise/storage-connectors</url>
 
-    <licenses>
-        <license>
-            <name>See LICENSE</name>
-            <url>https://github.com/atmenterprise/storage-connectors/blob/main/LICENSE</url>
-        </license>
-    </licenses>
-
     <modules>
         <module>storage-connector-api</module>
         <module>storage-connector-testkit</module>
@@ -30,6 +23,7 @@
         <module>connectors/s3</module>
         <module>connectors/gcs</module>
         <module>connectors/azure-blob</module>
+        <module>ui</module>
     </modules>
 
     <!-- Maven artifacts for developers. End users download bundles from GitHub releases (see catalog/README.md). -->
@@ -42,6 +36,7 @@
     </distributionManagement>
 
     <properties>
+        <skipTests>false</skipTests>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
@@ -61,7 +56,7 @@
         <maven-enforcer-plugin.version>3.5.0</maven-enforcer-plugin.version>
 
         <!-- Signing for connector bundles. Leave empty to build unsigned development bundles. -->
-        <connector.signing.key></connector.signing.key>
+        <connector.signing.key/>
     </properties>
 
     <dependencyManagement>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Storage connectors</title>
+  <rect width="64" height="64" rx="14" fill="#ffde59"/>
+  <g fill="#252620">
+    <path d="M9 19c0-3.3 6.3-6 14-6s14 2.7 14 6v26c0 3.3-6.3 6-14 6s-14-2.7-14-6Z"/>
+    <path d="M40 27.5h6v3h-6zM40 33.5h6v3h-6z"/>
+    <rect x="45" y="23" width="8" height="18" rx="2.5"/>
+    <path d="M53 30.5h3v3h-3z"/>
+  </g>
+  <g fill="none" stroke="#ffde59" stroke-width="2.4" stroke-linecap="round">
+    <path d="M9.5 19.5c0 3 6 5.5 13.5 5.5s13.5-2.5 13.5-5.5"/>
+    <path d="M9.5 32c0 3 6 5.5 13.5 5.5s13.5-2.5 13.5-5.5"/>
+  </g>
+</svg>

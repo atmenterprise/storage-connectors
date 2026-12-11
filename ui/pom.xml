@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>uk.appsthatmatter</groupId>
+        <artifactId>storage-connectors</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>storage-connector-ui</artifactId>
+    <packaging>pom</packaging>
+    <name>storage connector ui</name>
+    <description>The public connector catalog page (React and Vite), built into target/dist and deployed to GitHub Pages
+        with the signed catalog. Needs Node.js 20.19 or newer and npm; skip it with -Dui.skip.</description>
+
+    <properties>
+        <ui.skip>false</ui.skip>
+        <ui.test.skip>${skipTests}</ui.test.skip>
+        <!-- The page is published to GitHub Pages, not to a Maven repository. -->
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <profiles>
+        <!-- -Dui.skip skips the whole module, its tests included. -->
+        <profile>
+            <id>skip-ui</id>
+            <activation>
+                <property><name>ui.skip</name><value>true</value></property>
+            </activation>
+            <properties>
+                <ui.test.skip>true</ui.test.skip>
+            </properties>
+        </profile>
+    </profiles>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.7.0</version>
+                <configuration>
+                    <executable>npm</executable>
+                    <workingDirectory>${project.basedir}</workingDirectory>
+                    <skip>${ui.skip}</skip>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-ui-dependencies</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <arguments>
+                                <argument>ci</argument>
+                                <argument>--include=dev</argument>
+                                <argument>--no-audit</argument>
+                                <argument>--no-fund</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>test-ui</id>
+                        <phase>test</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <skip>${ui.test.skip}</skip>
+                            <arguments>
+                                <argument>test</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>build-ui</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <arguments>
+                                <argument>run</argument>
+                                <argument>build</argument>
+                                <argument>--</argument>
+                                <argument>--outDir</argument>
+                                <argument>${project.build.directory}/dist</argument>
+                                <argument>--emptyOutDir</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

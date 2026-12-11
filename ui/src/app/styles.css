@@ -1,0 +1,141 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Design tokens, shared with the Koonj console (koonj-ui/src/app/styles.css): the classic and dark themes.
+ * Tailwind utilities read them through @theme below. Keep new colors here rather than in components.
+ */
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --ink: #0a0a0a;
+  --muted: #6b6b73;
+  --border: #e6e6e9;
+  --subtle: #f4f4f5;
+  --surface-muted: #fafafa;
+  --divider: #efeff1;
+  --accent: #18181b;
+  --on-accent: #fafafa;
+  --accent-hover: #303036;
+  --ring: #a1a1aa;
+  --positive: #15803d;
+  --error: #dc2626;
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 4%);
+  --radius: 10px;
+  --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --tone-neutral-bg: #f4f4f5; --tone-neutral-fg: #3f3f46; --tone-neutral-border: #e4e4e7;
+  --tone-yellow-bg: #fefbe8; --tone-yellow-fg: #a15c07; --tone-yellow-border: #fbe7a1;
+  --tone-blue-bg: #eff6ff; --tone-blue-fg: #1d4ed8; --tone-blue-border: #d6e4fd;
+  --tone-green-bg: #effdf4; --tone-green-fg: #15803d; --tone-green-border: #c3f0d3;
+  --tone-red-bg: #fef2f2; --tone-red-fg: #b91c1c; --tone-red-border: #fbd5d5;
+
+  font-family: 'Geist', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--bg);
+  font-synthesis: none;
+  font-feature-settings: 'ss01', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #09090b;
+  --surface: #0f0f12;
+  --ink: #fafafa;
+  --muted: #a1a1aa;
+  --border: #27272a;
+  --subtle: #1c1c20;
+  --surface-muted: #141417;
+  --divider: #1f1f23;
+  --accent: #fafafa;
+  --on-accent: #09090b;
+  --accent-hover: #e4e4e7;
+  --ring: #52525b;
+  --positive: #4ade80;
+  --error: #f87171;
+  --shadow-panel: 0 0 0 0 transparent;
+
+  --tone-neutral-bg: #1f1f23; --tone-neutral-fg: #d4d4d8; --tone-neutral-border: #34343a;
+  --tone-yellow-bg: #2a1f06; --tone-yellow-fg: #fcd34d; --tone-yellow-border: #57400e;
+  --tone-blue-bg: #0f1b38; --tone-blue-fg: #93c5fd; --tone-blue-border: #1e3a72;
+  --tone-green-bg: #0a2416; --tone-green-fg: #86efac; --tone-green-border: #155232;
+  --tone-red-bg: #2a0e0e; --tone-red-fg: #fca5a5; --tone-red-border: #5c1f1f;
+}
+
+@theme inline {
+  --font-sans: 'Geist', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: var(--mono);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-surface: var(--surface);
+  --color-muted-foreground: var(--muted);
+  --color-border: var(--border);
+  --color-subtle: var(--subtle);
+  --color-surface-muted: var(--surface-muted);
+  --color-divider: var(--divider);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-primary-hover: var(--accent-hover);
+  --color-ring: var(--ring);
+  --color-positive: var(--positive);
+  --color-error: var(--error);
+  --color-tone-neutral-bg: var(--tone-neutral-bg);
+  --color-tone-neutral-fg: var(--tone-neutral-fg);
+  --color-tone-neutral-border: var(--tone-neutral-border);
+  --color-tone-yellow-bg: var(--tone-yellow-bg);
+  --color-tone-yellow-fg: var(--tone-yellow-fg);
+  --color-tone-yellow-border: var(--tone-yellow-border);
+  --color-tone-blue-bg: var(--tone-blue-bg);
+  --color-tone-blue-fg: var(--tone-blue-fg);
+  --color-tone-blue-border: var(--tone-blue-border);
+  --color-tone-green-bg: var(--tone-green-bg);
+  --color-tone-green-fg: var(--tone-green-fg);
+  --color-tone-green-border: var(--tone-green-border);
+  --color-tone-red-bg: var(--tone-red-bg);
+  --color-tone-red-fg: var(--tone-red-fg);
+  --color-tone-red-border: var(--tone-red-border);
+  --shadow-panel: var(--shadow-panel);
+  --radius-panel: var(--radius);
+}
+
+@layer base {
+  *, ::before, ::after { border-color: var(--border); }
+  body { min-width: 320px; background: var(--bg); color: var(--ink); }
+  h1, h2, h3, h4 { font-weight: 600; letter-spacing: -.01em; }
+  svg { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  a { color: inherit; text-decoration: none; }
+  code, pre, kbd { font-family: var(--mono); font-size: .92em; }
+  ::selection { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  input:where(:not([type='checkbox'], [type='radio'])) {
+    min-width: 0; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 7px;
+    font-size: 13px; transition: border-color .15s, box-shadow .15s;
+  }
+  input:where(:not([type='checkbox'], [type='radio'])):focus-visible {
+    outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 30%, transparent);
+  }
+  input::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); }
+
+  select {
+    appearance: none; min-height: 32px; min-width: 0; max-width: 100%;
+    padding: 5px 30px 5px 10px; color: var(--ink); background-color: var(--surface);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2371717a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m7 15 5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 9px center; background-size: 12px;
+    border: 1px solid var(--border); border-radius: 7px; font-size: 13px; cursor: pointer;
+    box-shadow: 0 1px 1px rgb(0 0 0 / 2%); transition: border-color .15s, box-shadow .15s;
+  }
+  select:enabled:hover { border-color: color-mix(in srgb, var(--ink) 20%, var(--border)); }
+  select:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 30%, transparent); }
+  select:disabled { opacity: .55; cursor: default; }
+}
+
+@layer components {
+  .panel { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-panel); }
+}

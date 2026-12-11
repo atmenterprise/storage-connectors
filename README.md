@@ -20,7 +20,7 @@ signed bundle and version, with download links to the GitHub release assets.
 | `connectors/gcs` | Google Cloud Storage. Archive target with resumable, CRC32C-checked uploads. |
 | `connectors/azure-blob` | Azure Blob Storage and ADLS Gen2 (presets `blob`, `adls-gen2`). Archive target with parallel block uploads and Archive-tier rehydration. |
 | `catalog/` | How releases publish bundles and the signed catalog index, and the release public key. |
-| `site/` | The public catalog page, deployed to GitHub Pages with the catalog. |
+| `ui` | The public catalog page (React and Vite, the same design system as the Koonj console), built by Maven and deployed to GitHub Pages with the catalog. Needs Node.js 20.19+; skip it with `-Dui.skip`. |
 
 ## Packages
 

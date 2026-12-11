@@ -1,0 +1,7 @@
+node_modules/
+dist/
+target/
+# Local catalogs for `npm run dev`; releases publish the real ones next to the built page.
+public/catalog.json
+public/catalog.json.sig
+public/release-keys.pub

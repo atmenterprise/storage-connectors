@@ -2,8 +2,9 @@ name: Release
 
 # Publishes connector bundles for a version tag such as v0.2.0:
 #   - Maven artifacts to GitHub Packages, for developers;
-#   - signed bundles as assets of the GitHub release, where end users and Koonj download them;
-#   - the signed catalog, merged with every earlier release, and the catalog page to GitHub Pages.
+#   - signed bundles as assets of the GitHub release, where end users and Koonj download them, with the bundle
+#     tool (storage-connector-bundle-<version>-tool.jar) so anyone can verify a download;
+#   - the signed catalog, merged with every earlier release, and the catalog page (the ui module) to GitHub Pages.
 # Needs the CONNECTOR_SIGNING_KEY secret (Ed25519 private key, PEM), the matching public key committed to
 # catalog/release-keys.pub, and Pages set to deploy from GitHub Actions. See catalog/README.md.
 
@@ -35,6 +36,11 @@ jobs:
           java-version: '21'
           cache: maven
           server-id: github
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
       - id: pages
         uses: actions/configure-pages@v5
 
@@ -94,11 +100,13 @@ jobs:
           KEY="$RUNNER_TEMP/release-key.pem"
           (umask 077 && printf '%s\n' "$CONNECTOR_SIGNING_KEY" > "$KEY")
           trap 'rm -f "$KEY"' EXIT
-          mkdir site-dist
+          mkdir pages-dist
           java -jar "$TOOL" catalog --trusted-keys catalog/release-keys.pub --signing-key "$KEY" \
             --url-template "https://github.com/${GITHUB_REPOSITORY}/releases/download/v{version}/{file}" \
-            ${MERGE:+--merge "$MERGE"} --out site-dist dist/*.connector.zip
-          cp site/index.html site/styles.css site/catalog.mjs catalog/release-keys.pub site-dist/
+            ${MERGE:+--merge "$MERGE"} --out pages-dist dist/*.connector.zip
+          # The catalog page, built by the ui module during the Maven build above.
+          cp -R ui/target/dist/. pages-dist/
+          cp catalog/release-keys.pub pages-dist/
 
       - name: Create the GitHub release
         env:
@@ -108,10 +116,11 @@ jobs:
           [[ "$VERSION" == *-* ]] && prerelease="--prerelease"
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes $prerelease \
             --title "Storage connectors $VERSION" \
-            dist/*.connector.zip site-dist/catalog.json site-dist/catalog.json.sig catalog/release-keys.pub
+            dist/*.connector.zip pages-dist/catalog.json pages-dist/catalog.json.sig catalog/release-keys.pub \
+            "$TOOL"
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site-dist
+          path: pages-dist
       - id: deploy
         uses: actions/deploy-pages@v4
