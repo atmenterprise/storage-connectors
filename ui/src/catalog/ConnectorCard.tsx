@@ -3,6 +3,7 @@ import { Card } from '../shared/ui/layout'
 import { Badge, Icon, buttonVariants } from '../shared/ui/primitives'
 import { bytes } from '../shared/format'
 import { cn } from '../lib/utils'
+import { ConnectorIcon } from '../shared/ui/ConnectorIcon'
 import { routes } from '../app/router'
 
 /** One connector with every published version. Downloads go straight to the bundle's release asset. */
@@ -11,7 +12,7 @@ export function ConnectorCard({ group, catalogUrl }: { group: ConnectorGroup; ca
   const presetNames = presets(group.descriptor)
   return <Card id={`connector-${group.id}`} flush title={<span className="flex items-center gap-2.5">
       <span className="grid size-8 place-items-center rounded-lg border border-border bg-surface-muted text-muted-foreground">
-        <Icon name={kind === 'OBJECT' ? 'cloud' : 'drive'} size={15} /></span>
+        <ConnectorIcon connectorId={group.id} kind={kind} /></span>
       <span className="min-w-0">{group.displayName} <code className="text-[12.5px] font-normal text-muted-foreground">{group.id}</code></span>
     </span>}
     description={presetNames.length > 0 && <>Presets: {presetNames.join(', ')}</>}

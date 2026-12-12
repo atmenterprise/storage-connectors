@@ -22,6 +22,7 @@ describe('catalog page', () => {
     expect(html).not.toContain('insecure.example')
     expect(html).toContain('2 of 2 connectors · 3 bundles')
     expect(html).toContain('Unsigned')
+    expect(html).toContain('aria-label="Amazon S3"')
     expect(html).toContain('href="#/install/s3"')
     expect(html).not.toContain('>How to install<')
   })
