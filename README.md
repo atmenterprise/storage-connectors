@@ -19,6 +19,11 @@ signed bundle and version, with download links to the GitHub release assets.
 | `connectors/s3` | Amazon S3 and S3-compatible stores, with presets `aws`, `minio`, `rustfs`, `scality` and `custom`. Archive target with Glacier restore. |
 | `connectors/gcs` | Google Cloud Storage. Archive target with resumable, CRC32C-checked uploads. |
 | `connectors/azure-blob` | Azure Blob Storage and ADLS Gen2 (presets `blob`, `adls-gen2`). Archive target with parallel block uploads and Archive-tier rehydration. |
+| `connectors/sharepoint` | SharePoint Online libraries and OneDrive for Business through Microsoft Graph (presets `sharepoint`, `onedrive`). Upload sessions checked with QuickXorHash. |
+| `connectors/google-drive` | Google Drive folders and shared drives (presets `my-drive`, `shared-drive`). Resumable, MD5-checked uploads. |
+| `connectors/databricks` | Databricks Unity Catalog volumes and DBFS (presets `volume`, `dbfs`). |
+| `connectors/hdfs` | HDFS through WebHDFS, HttpFS or Knox (presets `webhdfs`, `httpfs`, `knox`), with Kerberos (SPNEGO). |
+| `storage-connector-rest` | Helpers the REST-based connectors bundle privately: retries with `Retry-After`, JSON, error translation. Not part of the API. Its test jar has `FakeServer`, for in-memory service fakes. |
 | `catalog/` | How releases publish bundles and the signed catalog index, and the release public key. |
 | `ui` | The public catalog page (React and Vite, the same design system as the Koonj console), built by Maven and deployed to GitHub Pages with the catalog. Needs Node.js 20.19+; skip it with `-Dui.skip`. |
 
@@ -40,7 +45,8 @@ signed bundle and version, with download links to the GitHub release assets.
 | `….bundle.loader` | `ConnectorClassLoader`, `LoadedConnector` |
 | `….bundle.tool` | `BundleTool` (the CLI) |
 | `….bundle.maven` | The Maven plugin's `BundleMojo` |
-| `uk.appsthatmatter.storage.connector.<id>` | One package per connector: `local`, `smb`, `s3`, `gcs`, `azure` |
+| `uk.appsthatmatter.storage.connector.rest` | `RestClient` and helpers for REST connectors (bundled, not shared) |
+| `uk.appsthatmatter.storage.connector.<id>` | One package per connector: `local`, `smb`, `s3`, `gcs`, `azure`, `sharepoint`, `gdrive`, `databricks`, `hdfs` |
 
 Everything under `…connector.api` is shared with connectors by the host's class loader; everything else inside a
 bundle is private to that connector.
@@ -158,7 +164,9 @@ AZURE_TEST_ACCOUNT=devstoreaccount1 \
 AZURE_TEST_KEY='Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==' mvn verify
 ```
 
-(That key is Azurite's published development key.) The ADLS Gen2 tests need a real account; see
+(That key is Azurite's published development key.) SharePoint, Google Drive, Databricks and HDFS have no
+emulators, so their conformance tests run in every build against in-memory fakes of each service's REST API; set the
+variables in each connector's guide to run them against real services as well. The ADLS Gen2 tests need a real account; see
 [azure-blob](docs/connectors/azure-blob.md#testing).
 
 CI (`.github/workflows/ci.yml`) runs the same build against LocalStack, fake-gcs-server and Azurite, and verifies
@@ -171,4 +179,8 @@ every bundle.
 - [s3](docs/connectors/s3.md)
 - [gcs](docs/connectors/gcs.md)
 - [azure-blob](docs/connectors/azure-blob.md)
+- [sharepoint](docs/connectors/sharepoint.md)
+- [google-drive](docs/connectors/google-drive.md)
+- [databricks](docs/connectors/databricks.md)
+- [hdfs](docs/connectors/hdfs.md)
 - [Migrating Koonj's built-in connectors](docs/connectors/koonj-migration.md)

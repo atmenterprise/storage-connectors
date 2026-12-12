@@ -18,11 +18,16 @@
         <module>storage-connector-testkit</module>
         <module>storage-connector-bundle</module>
         <module>storage-connector-bundle-maven-plugin</module>
+        <module>storage-connector-rest</module>
         <module>connectors/local</module>
         <module>connectors/smb</module>
         <module>connectors/s3</module>
         <module>connectors/gcs</module>
         <module>connectors/azure-blob</module>
+        <module>connectors/sharepoint</module>
+        <module>connectors/google-drive</module>
+        <module>connectors/databricks</module>
+        <module>connectors/hdfs</module>
         <module>ui</module>
     </modules>
 
@@ -108,6 +113,17 @@
                 <groupId>uk.appsthatmatter</groupId>
                 <artifactId>storage-connector-testkit</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>uk.appsthatmatter</groupId>
+                <artifactId>storage-connector-rest</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>uk.appsthatmatter</groupId>
+                <artifactId>storage-connector-rest</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
             </dependency>
             <dependency>
                 <groupId>uk.appsthatmatter</groupId>
