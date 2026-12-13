@@ -117,8 +117,15 @@ final class WebHdfsConnector implements Connector {
         return switch (String.valueOf(Json.text(status, "type"))) {
             case "DIRECTORY" -> new ScannedFileInfo(relative, 0, modified, null, null, EntryType.DIRECTORY, null);
             case "SYMLINK" -> new ScannedFileInfo(relative, 0, modified, null, null, EntryType.SYMLINK, Json.text(status, "symlink"));
-            default -> new ScannedFileInfo(relative, status.path("length").asLong(), modified, null, null, EntryType.FILE, null);
+            default -> new ScannedFileInfo(relative, status.path("length").asLong(), modified, null, null, EntryType.FILE, null,
+                    accessed(status));
         };
+    }
+
+    /** {@code null} for clusters that do not record access times ({@code dfs.namenode.accesstime.precision=0}). */
+    private static Instant accessed(JsonNode status) {
+        long millis = status.path("accessTime").asLong();
+        return millis > 0 ? Instant.ofEpochMilli(millis) : null;
     }
 
     /** The entries of a directory, in pages where the server supports {@code LISTSTATUS_BATCH}. */
@@ -228,8 +235,7 @@ final class WebHdfsConnector implements Connector {
     public FileAttributes attributes(String path) throws IOException {
         JsonNode status = status(absolute(RemotePaths.safe(path)))
                 .orElseThrow(() -> new StorageException(Reason.NOT_FOUND, "File not found"));
-        Instant accessed = status.path("accessTime").asLong() > 0 ? Instant.ofEpochMilli(status.path("accessTime").asLong()) : null;
-        return new FileAttributes(Json.text(status, "owner"), null, accessed, null, null, null, null);
+        return new FileAttributes(Json.text(status, "owner"), null, accessed(status), null, null, null, null);
     }
 
     @Override

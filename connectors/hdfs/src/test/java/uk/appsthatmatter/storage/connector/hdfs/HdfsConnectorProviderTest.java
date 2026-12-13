@@ -19,6 +19,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 class HdfsConnectorProviderTest {
     private final HdfsConnectorProvider provider = new HdfsConnectorProvider();
@@ -69,6 +70,18 @@ class HdfsConnectorProviderTest {
             assertThat(connector.listFiles("").stream().map(ScannedFileInfo::path))
                     .contains("many", "many/f0", "many/f6").hasSize(8).noneMatch(path -> path.contains("koonj"));
             assertThat(connector.attributes("many/f0").owner()).isEqualTo("alice");
+        }
+    }
+
+    @Test
+    void reportsAccessTimesOfFilesOnlyWhereTheClusterRecordsThem() throws IOException {
+        try (var hdfs = new FakeWebHdfs(); var connector = open(hdfs)) {
+            connector.write("d/report", bytes("x"), 1, StorageTier.HOT);
+            var accessed = connector.attributes("d/report").lastAccessedAt();
+            assertThat(connector.listFiles("d")).extracting(ScannedFileInfo::path, ScannedFileInfo::lastAccessedAt)
+                    .containsExactlyInAnyOrder(tuple("d", null), tuple("d/report", accessed));
+            hdfs.accessTimes = false;
+            assertThat(connector.stat("d/report")).hasValueSatisfying(info -> assertThat(info.lastAccessedAt()).isNull());
         }
     }
 

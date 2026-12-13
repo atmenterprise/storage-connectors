@@ -23,6 +23,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceLoader;
@@ -147,6 +148,8 @@ public abstract class ConnectorConformanceTest {
             assertThat(info.sizeBytes()).isEqualTo(5);
             assertThat(info.type()).isEqualTo(EntryType.FILE);
             assertThat(info.lastModifiedAt()).isNotNull();
+            assertThat(info.lastAccessedAt()).as("access time, null when the storage does not report it")
+                    .satisfiesAnyOf(time -> assertThat(time).isNull(), time -> assertThat(time).isAfter(Instant.EPOCH));
         });
         assertThat(connector.attributes(file)).isNotNull();
         assertThat(Checksums.mismatches(checksumsOf("hello"), connector.providerChecksums(file)))
@@ -190,7 +193,10 @@ public abstract class ConnectorConformanceTest {
         connector.write(path("a/b/two.txt"), bytes("22"), 2, StorageTier.HOT);
         connector.write(path("ab/other.txt"), bytes("3"), 1, StorageTier.HOT);
 
-        var files = connector.listFiles(path("a")).stream()
+        var entries = connector.listFiles(path("a"));
+        assertThat(entries).filteredOn(info -> info.type() != EntryType.FILE)
+                .allSatisfy(info -> assertThat(info.lastAccessedAt()).as("only files have an access time").isNull());
+        var files = entries.stream()
                 .filter(info -> info.type() == EntryType.FILE).map(ScannedFileInfo::path).toList();
         assertThat(files).containsExactlyInAnyOrder(path("a/one.txt"), path("a/b/two.txt"));
 

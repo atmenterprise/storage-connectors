@@ -218,7 +218,8 @@ public class LocalConnector implements Connector {
             private void add(Path path, BasicFileAttributes attributes, EntryType type, String target) {
                 visitor.accept(new ScannedFileInfo(root.relativize(path).toString().replace(File.separatorChar, '/'),
                         type == EntryType.FILE ? attributes.size() : 0,
-                        attributes.lastModifiedTime().toInstant(), null, null, type, target));
+                        attributes.lastModifiedTime().toInstant(), null, null, type, target,
+                        type == EntryType.FILE ? reportedTime(attributes.lastAccessTime()) : null));
             }
         });
     }

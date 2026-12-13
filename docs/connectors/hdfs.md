@@ -53,6 +53,9 @@ ignore rename options, such as HttpFS, get the old file moved aside first and pu
 Directories are listed with `LISTSTATUS_BATCH` in pages, falling back to `LISTSTATUS` where it is missing. Symbolic
 links are reported as `SYMLINK` entries and not followed.
 
+Scans report access times, which the NameNode updates at most once per `dfs.namenode.accesstime.precision` (an hour by
+default). Clusters that set it to `0` do not record them, so none are reported.
+
 HDFS keeps a composite checksum (MD5 of MD5s of CRC32Cs per block) that depends on the block size and has no
 `ProviderChecksum` algorithm, so `providerChecksums` is empty.
 
