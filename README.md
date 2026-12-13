@@ -151,6 +151,8 @@ Koonj installs bundles from the signed catalog index; [catalog/README.md](catalo
 - **`providerChecksums(path)`** (API 1.1) returns checksums the provider keeps, such as a GCS object's CRC32C or an
   Azure blob's MD5. Hosts keep their own checksum as the source of truth and compare with
   `Checksums.mismatches`. `StagedData` helps connectors stage uploads and compute checksums on the way.
+- **`ScannedFileInfo.lastAccessedAt`** (API 1.2) is when a file was last read. It is `null` where listings do not
+  report it: only `local`, `smb` and `hdfs` set it. Reading a file can change it, so it never means the content changed.
 - **`CredentialMaterial`** carries already-resolved credentials. Connectors never see wrapping keys, KMS or secret
   stores, and read secrets through `Secrets.current()` each time they need them, so hosts can rotate them.
 - **`ConnectorContext`** gives connectors a logger, metrics, their own settings (for example S3

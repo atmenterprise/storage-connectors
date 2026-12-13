@@ -25,6 +25,9 @@ it in because FUSE and Samba rely on it.
 - On Windows, where a link target cannot contain `:`, stubs point at `.koonj-ref-<uuid>` and are reported with the
   same canonical reference. A `<name>.koonj.symlink` marker file holding `KOONJ-SYMLINK\ns3://...` is also
   recognised as a stub on filesystems without links.
+- Scans report each file's last access time without changing it. The mount decides how it is kept: `relatime` (the
+  Linux default) updates it at most about once a day, and `noatime` never does. Backup, antivirus and indexing tools
+  that read files can update it too.
 - `capacity()` reports the file store's total, used and available space.
 
 ## NFS

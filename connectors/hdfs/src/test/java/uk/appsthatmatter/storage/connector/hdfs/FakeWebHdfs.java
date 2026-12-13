@@ -28,6 +28,8 @@ final class FakeWebHdfs implements AutoCloseable {
     final Map<String, Node> nodes = new ConcurrentSkipListMap<>();
     private final AtomicLong ids = new AtomicLong();
     volatile boolean httpFsLike;
+    /** Whether the cluster records access times; NameNodes report 0 otherwise. */
+    volatile boolean accessTimes = true;
     private final FakeServer nameNode;
     private final FakeServer dataNode;
 
@@ -83,7 +85,8 @@ final class FakeWebHdfs implements AutoCloseable {
         return Json.object().put("pathSuffix", withSuffix ? path.substring(path.lastIndexOf('/') + 1) : "")
                 .put("type", node.directory() ? "DIRECTORY" : "FILE").put("length", node.directory() ? 0 : node.content().length)
                 .put("owner", "alice").put("group", "staff").put("permission", "644").put("fileId", ids.incrementAndGet())
-                .put("modificationTime", node.modified().toEpochMilli()).put("accessTime", node.accessed().toEpochMilli())
+                .put("modificationTime", node.modified().toEpochMilli())
+                .put("accessTime", accessTimes ? node.accessed().toEpochMilli() : 0)
                 .put("replication", 3).put("blockSize", 134217728);
     }
 

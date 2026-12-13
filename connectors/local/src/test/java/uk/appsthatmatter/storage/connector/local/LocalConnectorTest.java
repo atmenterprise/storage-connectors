@@ -17,10 +17,14 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributeView;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 class LocalConnectorTest {
     @TempDir Path root;
@@ -46,6 +50,22 @@ class LocalConnectorTest {
                     assertThat(link.linkTarget()).isEqualTo(root.toRealPath().resolve("missing").toString());
                 });
         assertThatThrownBy(() -> connector.openRead("shortcut/file", -1)).isInstanceOf(IOException.class);
+    }
+
+    @Test
+    void reportsAccessTimesOfFilesWithoutReadingThem() throws IOException {
+        Path file = Files.writeString(Files.createDirectory(root.resolve("docs")).resolve("report"), "data");
+        Files.createSymbolicLink(root.resolve("link"), file);
+        Instant accessed = Instant.parse("2024-03-01T10:15:30Z");
+        Files.getFileAttributeView(file, BasicFileAttributeView.class)
+                .setTimes(FileTime.from(Instant.parse("2023-01-01T00:00:00Z")), FileTime.from(accessed), null);
+        var connector = connector();
+
+        for (int scan = 0; scan < 2; scan++) {
+            assertThat(connector.listFiles("")).extracting(ScannedFileInfo::path, ScannedFileInfo::lastAccessedAt)
+                    .containsExactlyInAnyOrder(tuple("docs", null), tuple("docs/report", accessed), tuple("link", null));
+        }
+        assertThat(connector.stat("docs/report")).hasValueSatisfying(info -> assertThat(info.lastAccessedAt()).isEqualTo(accessed));
     }
 
     @Test
