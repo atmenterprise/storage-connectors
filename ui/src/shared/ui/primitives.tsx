@@ -1,36 +1,52 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import {
-  ArrowUp, BookOpen, Check, Cloud, Code2, Copy, Download, ExternalLink, HardDrive, KeyRound, Layers, Moon, Search, ShieldCheck, Sun, TriangleAlert,
+  ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, Cloud, CloudCog, Code2, Copy, Database, Download, ExternalLink, FolderOpen,
+  FolderTree, HardDrive, KeyRound, Layers, LayoutGrid, Library, Menu, Moon, Network, Package, PanelLeft, Search, Server,
+  Shield, ShieldCheck, Sparkles, Sun, TriangleAlert, Users, X,
   type LucideIcon,
 } from 'lucide-react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/utils'
 
-/** The same primitives as the Koonj console (koonj-ui/src/shared/ui/primitives.tsx), trimmed to what this page uses. */
+/**
+ * The icons this page uses. The keys in kebab case are lucide names that connector descriptors give for themselves and
+ * their presets, so a store without a brand mark still shows the icon its connector chose.
+ */
 const icons = {
-  up: ArrowUp, book: BookOpen, check: Check, cloud: Cloud, code: Code2, copy: Copy, download: Download, drive: HardDrive, external: ExternalLink, key: KeyRound,
-  layers: Layers, moon: Moon, search: Search, shield: ShieldCheck, sun: Sun, warning: TriangleAlert,
+  'arrow-right': ArrowRight, up: ArrowUp, book: BookOpen, check: Check, 'chevron-right': ChevronRight, cloud: Cloud,
+  'cloud-cog': CloudCog, code: Code2, copy: Copy, database: Database, download: Download, external: ExternalLink,
+  'folder-open': FolderOpen, 'folder-tree': FolderTree, 'hard-drive': HardDrive, key: KeyRound, layers: Layers,
+  grid: LayoutGrid, library: Library, menu: Menu, moon: Moon, network: Network, package: Package, panel: PanelLeft,
+  search: Search, server: Server, shield: Shield, 'shield-check': ShieldCheck, sparkles: Sparkles, sun: Sun,
+  users: Users, warning: TriangleAlert, x: X,
 } satisfies Record<string, LucideIcon>
 export type IconName = keyof typeof icons
 
-export function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
+export const isIconName = (name: string | null | undefined): name is IconName => !!name && Object.hasOwn(icons, name)
+
+export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
   const Glyph = icons[name]
-  return <Glyph aria-hidden="true" width={size} height={size} strokeWidth={1.75} className={className} />
+  return <Glyph aria-hidden="true" width={size} height={size} strokeWidth={1.75} className={cn('shrink-0', className)} />
 }
 
+/** Buttons as in ATM Support (atm-support/src/components/ui/button.jsx). */
 export const buttonVariants = cva(
-  'button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-[13px] font-medium leading-none transition-[color,background-color,border-color,box-shadow] outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: 'border-border bg-surface text-foreground shadow-xs hover:bg-subtle',
-        primary: 'border-primary bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover hover:border-primary-hover',
-        quiet: 'border-transparent bg-transparent text-muted-foreground hover:bg-subtle hover:text-foreground',
+        default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',
+        brand: 'bg-brand text-brand-foreground shadow-xs hover:bg-brand/85',
+        outline: 'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+        ghost: 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
       },
       size: {
-        default: 'h-8 px-3 [&_svg]:size-[15px]',
-        sm: 'h-7 px-2 text-xs [&_svg]:size-3.5',
-        icon: 'size-8 p-0 [&_svg]:size-4',
+        default: 'h-9 px-4 py-2',
+        sm: 'h-8 px-3 text-[13px]',
+        lg: 'h-10 px-6',
+        icon: 'size-9',
+        'icon-sm': 'size-8',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },
@@ -42,30 +58,30 @@ export function Button({ icon, variant, size, children, className, ...props }: B
   icon?: IconName; children?: ReactNode
 }) {
   return <button type="button" {...props} className={cn(buttonVariants({ variant, size }), className)}>
-    {icon && <Icon name={icon} size={15} />}{children}
+    {icon && <Icon name={icon} />}{children}
   </button>
 }
 
+/** Badges as in ATM Support (atm-support/src/components/ui/badge.jsx). */
 export const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-4',
+  'inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium',
   {
     variants: {
-      tone: {
-        neutral: 'border-tone-neutral-border bg-tone-neutral-bg text-tone-neutral-fg',
-        yellow: 'border-tone-yellow-border bg-tone-yellow-bg text-tone-yellow-fg',
-        blue: 'border-tone-blue-border bg-tone-blue-bg text-tone-blue-fg',
-        green: 'border-tone-green-border bg-tone-green-bg text-tone-green-fg',
-        red: 'border-tone-red-border bg-tone-red-bg text-tone-red-fg',
+      variant: {
+        default: 'bg-muted text-foreground',
+        outline: 'bg-transparent text-muted-foreground',
+        info: 'border-info/25 bg-info/10 text-info',
+        warning: 'border-warning/25 bg-warning/10 text-warning',
+        success: 'border-success/25 bg-success/10 text-success',
+        brand: 'border-brand/40 bg-brand/25 text-foreground',
       },
     },
-    defaultVariants: { tone: 'neutral' },
+    defaultVariants: { variant: 'default' },
   },
 )
 
-export function Badge({ children, tone, dot = false, className }: VariantProps<typeof badgeVariants> & {
-  children: ReactNode; dot?: boolean; className?: string
+export function Badge({ children, variant, className }: VariantProps<typeof badgeVariants> & {
+  children: ReactNode; className?: string
 }) {
-  return <span className={cn(badgeVariants({ tone }), className)}>
-    {dot && <i className="size-1.5 shrink-0 rounded-full bg-current" />}{children}
-  </span>
+  return <span className={cn(badgeVariants({ variant }), className)}>{children}</span>
 }

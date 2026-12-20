@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareVersions, downloadUrl, groupConnectors, matches } from './catalog'
+import { compareVersions, downloadUrl, groupConnectors } from './catalog'
 import { catalog } from './catalog.fixture'
 
 describe('catalog', () => {
@@ -13,8 +13,6 @@ describe('catalog', () => {
     const groups = groupConnectors(catalog)
     expect(groups.map(group => group.id)).toEqual(['gcs', 's3'])
     expect(groups[1].versions.map(entry => entry.version)).toEqual(['1.10.0', '1.9.0'])
-    expect(matches(groups[1], 'minio')).toBe(true)
-    expect(matches(groups[1], 'azure')).toBe(false)
   })
 
   it('links only to HTTPS downloads, resolved against the catalog', () => {

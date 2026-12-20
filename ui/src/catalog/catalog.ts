@@ -19,7 +19,10 @@ export interface CatalogEntry {
 }
 
 export interface ConnectorDescriptor {
-  presets?: { id: string; displayName?: string }[]
+  /** A lucide icon name. */
+  icon?: string
+  /** The connector's presets, the default first; each a store it can reach. */
+  presets?: { id: string; displayName?: string; icon?: string }[]
   capabilities?: {
     kind?: 'OBJECT' | 'MOUNTED' | 'REMOTE_FS' | string
     archiveSource?: boolean
@@ -99,12 +102,3 @@ export function capabilities(descriptor: ConnectorDescriptor) {
     c.coldTiers && 'Cold tiers', c.resumableWrites && 'Resumable writes'].filter((item): item is string => Boolean(item))
 }
 
-export function presets(descriptor: ConnectorDescriptor) {
-  return (descriptor.presets ?? []).map(preset => preset.displayName || preset.id).filter(Boolean)
-}
-
-export function matches(group: ConnectorGroup, term: string) {
-  const t = term.trim().toLowerCase()
-  return !t || [group.id, group.displayName, ...presets(group.descriptor), ...capabilities(group.descriptor)]
-    .some(value => value.toLowerCase().includes(t))
-}

@@ -17,7 +17,7 @@ const social = [
 ]
 
 export function SiteFooter() {
-  return <footer className="mt-8 border-t border-border bg-surface text-xs text-muted-foreground">
+  return <footer className="mt-8 border-t border-border bg-background text-xs text-muted-foreground">
     <div className="mx-auto max-w-5xl px-5 pt-12 pb-8">
       <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
@@ -31,8 +31,8 @@ export function SiteFooter() {
         </div>
         <nav className="flex flex-col" aria-labelledby="footer-catalog">
           <h2 className={heading} id="footer-catalog">Catalog</h2>
-          <a className={link} href={routes.catalog}>Connectors</a>
-          <a className={link} href={routes.install()}>Install</a>
+          <a className={link} href={routes.catalog}>All stores</a>
+          <a className={link} href={routes.install}>Install</a>
           <a className={link} href={`${repository}/releases`} rel="noopener noreferrer">Releases</a>
           <a className={link} href={repository} rel="noopener noreferrer">Source code</a>
         </nav>
@@ -57,7 +57,7 @@ export function SiteFooter() {
         </nav>
         <a className={cn(link, 'inline-flex items-center gap-1.5')} href="#main" onClick={event => {
           event.preventDefault()
-          window.scrollTo({ top: 0 })
+          document.getElementById('main')?.scrollTo({ top: 0 })
         }}>Back to top <Icon name="up" size={13} /></a>
       </div>
     </div>

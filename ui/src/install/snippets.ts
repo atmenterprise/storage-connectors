@@ -1,13 +1,9 @@
-/** Copy-ready instructions for one connector version. Pure, so the install page and its tests share them. */
+import type { Target } from '../catalog/stores'
+
+/** Copy-ready instructions for one store and version. Pure, so the store page and its tests share them. */
 export const repository = 'atmenterprise/storage-connectors'
 
-export interface Target {
-  id: string
-  version: string
-  file: string
-  url: string
-  sha256: string
-}
+export type { Target }
 
 export function mavenDependency(target: Target) {
   return `<!-- pom.xml: from Maven Central, so no repository or token is needed -->
@@ -19,8 +15,9 @@ export function mavenDependency(target: Target) {
 }
 
 export function openOnClassPath(target: Target) {
-  return `// The connector is on the class path, so Connectors finds it by id.
-var config = new ConnectionConfig("my-connection", null, "bucket-or-path", null, Map.of(),
+  const preset = target.preset ? `"${target.preset}"` : 'null'
+  return `// The connector is on the class path, so Connectors finds it by id${target.preset ? '; the preset sets the store\'s defaults' : ''}.
+var config = new ConnectionConfig("my-connection", ${preset}, "bucket-or-path", null, Map.of(),
         AccessRole.READ_WRITE);
 try (Connector connector = Connectors.open("${target.id}", config, CredentialMaterial.none(),
         ConnectorContext.standalone("${target.id}"))) {

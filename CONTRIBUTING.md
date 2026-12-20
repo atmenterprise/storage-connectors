@@ -122,7 +122,8 @@ every bundle.
    in-memory fake with `FakeServer`, as `connectors/databricks` does.
 6. Test the descriptor and the validation messages in a provider test.
 7. Write a guide in `docs/connectors/<id>.md`, and add the connector to the README's connector and package tables.
-8. If the service has a brand mark, add it to `ui/src/shared/ui/connectorBrands.ts`.
+8. Place the connector, or any preset that belongs elsewhere, in a group of the catalog page in
+   `ui/src/catalog/stores.ts`. If the service has a brand mark, add it to `ui/src/shared/ui/connectorBrands.ts`.
 
 A connector must also:
 

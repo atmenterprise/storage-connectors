@@ -1,11 +1,26 @@
 # Connector catalog page
 
-The public page that lists every signed connector bundle, with per-version downloads from GitHub releases. The
-release workflow deploys it to GitHub Pages next to `catalog.json`.
+The public page that lists every store the connectors reach, with downloads of the signed bundles from GitHub
+releases. The release workflow deploys it to GitHub Pages next to `catalog.json`.
 
-It uses the Koonj console's stack and design system: React 19, TypeScript, Vite, Tailwind CSS 4 with the same design
-tokens (`src/app/styles.css`), `class-variance-authority` primitives (`src/shared/ui`), `lucide-react` icons, TanStack
-Query and the Geist font. Keep new colors in the tokens and new controls in `src/shared/ui`, as in Koonj.
+Its layout and design follow ATM Support (`atm-support`): the app shell with a collapsible left sidebar (Ctrl/⌘ + B)
+and a top bar, the same design tokens (`src/app/styles.css`), buttons and badges (`src/shared/ui`) and the Geist font.
+It is built with React 19, TypeScript, Vite, Tailwind CSS 4, `class-variance-authority`, `lucide-react` icons and
+TanStack Query. Keep new colors in the tokens and new controls in `src/shared/ui`.
+
+## Stores and groups
+
+People look for the storage they use, not for a connector, so the page is organised by store: each preset of each
+connector, such as MinIO on the `s3` connector, is one store. A connector without presets is one store. The left panel
+lists every store in groups, each with its icon, and so does the home page.
+
+- `src/catalog/stores.ts` derives the stores from the catalog and places them in groups: cloud object storage,
+  self-hosted object storage, file shares and disks, documents and collaboration, and data platforms. A preset that
+  is not listed there goes to a group by its connector, or by its connector's kind, so a new preset still appears.
+  Place a new connector or preset in its group there.
+- `src/shared/ui/connectorBrands.ts` holds the brand marks, from Simple Icons, keyed by `connector/preset` or by
+  connector. Stores without one show the lucide icon their connector's descriptor gives the preset. Leave out marks
+  that are wordmarks, which cannot be read at icon size.
 
 ## Pages
 
@@ -13,18 +28,21 @@ Hash routes keep every page on `index.html`, so GitHub Pages needs no rewrites:
 
 | Route | Page |
 | --- | --- |
-| `#/` | **Connectors**: every connector and version, with downloads |
-| `#/install/<connector>/<method>` | **Install**, for a connector, with the `koonj`, `java` or `verify` tab |
+| `#/` | **Home**: every store in its group, with a search |
+| `#/store/<connector>/<preset>/<method>` | **Store**: the download and install steps for one store, with the `koonj`, `java` or `verify` tab (`koonj` when left out). Connectors without presets leave out `<preset>`. |
+| `#/install/<connector>/<method>` | The connector's default store, for links to the earlier install page |
 
-The Install page is for everyone who uses the bundles, not just Koonj: it covers Koonj, Java applications (a Maven
-dependency, or a signed bundle loaded at runtime) and checking a download's SHA-256 and signature.
+A store page offers the newest version of the connector that has the store's preset, since a preset can be added in a
+later release. It lists every version that offers the store, and the other stores of the same connector. The install
+steps are for everyone who uses the bundles, not just Koonj: they cover Koonj, Java applications (a Maven dependency,
+or a signed bundle loaded at runtime) and checking a download's SHA-256 and signature.
 
 ## What's new
 
 `src/catalog/news.ts` lists presets worth announcing, such as the S3-compatible stores the `s3` connector gained. The
-Connectors page shows an announcement only once a published version carries one of its presets, and names that
-version, so it never announces a release that has not happened. Add an entry there when a connector gains presets.
-Connector cards fold preset lists longer than seven and show them all while the list is filtered.
+home page shows an announcement only once a published version carries one of its presets, and names that version, so
+it never announces a release that has not happened. It links to each new store, and the sidebar marks a store "New"
+while only the connector's newest version offers it. Add an entry there when a connector gains presets.
 
 ## Brand
 

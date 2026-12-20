@@ -76,7 +76,8 @@ mvn package -pl ui                                # the catalog page: npm ci, Vi
 4. Extend `ConnectorConformanceTest`, and add a provider test for the descriptor and validation. If the service has no
    emulator, write a fake on `FakeServer` so the TCK runs in every build. If it has one, start it in `ci.yml`.
 5. Write `docs/connectors/<id>.md`, and add the connector to the README's connector and package tables.
-6. If the service has a brand mark, add it to `ui/src/shared/ui/connectorBrands.ts`.
+6. Place the connector, or any preset that belongs elsewhere, in a group in `ui/src/catalog/stores.ts`. If the
+   service has a brand mark, add it to `ui/src/shared/ui/connectorBrands.ts`.
 
 ## Conventions
 

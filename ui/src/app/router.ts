@@ -1,36 +1,40 @@
 import { useEffect, useState } from 'react'
 
-/** Hash routes, so GitHub Pages serves every page from index.html: #/ and #/install/<connector>/<method>. */
+/**
+ * Hash routes, so GitHub Pages serves every page from index.html: #/ for the catalog and
+ * #/store/<connector>/<preset>/<method> for a store. #/install/<connector>/<method>, the earlier install page, opens
+ * the connector's default store.
+ */
 export const installMethods = ['koonj', 'java', 'verify'] as const
 export type InstallMethod = typeof installMethods[number]
-export type Route = { page: 'catalog' } | { page: 'install'; connector?: string; method: InstallMethod }
+export type Route = { page: 'catalog' } | { page: 'store'; connector?: string; preset?: string; method: InstallMethod }
+
+const methodOf = (value: string | undefined) => installMethods.find(item => item === value) ?? 'koonj'
 
 export function parseRoute(hash: string): Route {
-  const [page, connector, method] = hash.replace(/^#\/?/, '').split('/').map(part => {
+  const parts = hash.replace(/^#\/?/, '').split('/').map(part => {
     try { return decodeURIComponent(part) } catch { return '' }
   })
-  if (page !== 'install') return { page: 'catalog' }
-  return { page: 'install', connector: connector || undefined,
-    method: installMethods.find(item => item === method) ?? 'koonj' }
+  const [page, connector, third, fourth] = parts
+  if (page === 'install') return { page: 'store', connector: connector || undefined, method: methodOf(third) }
+  if (page !== 'store' || !connector) return { page: 'catalog' }
+  // A connector without presets has no preset part: #/store/<connector>/<method>.
+  if (installMethods.some(method => method === third)) return { page: 'store', connector, method: methodOf(third) }
+  return { page: 'store', connector, preset: third || undefined, method: methodOf(fourth) }
 }
 
 export const routes = {
   catalog: '#/',
-  install: (connector?: string, method?: InstallMethod) => !connector ? '#/install'
-    : `#/install/${encodeURIComponent(connector)}${method && method !== 'koonj' ? '/' + method : ''}`,
+  store: (connector: string, preset: string | null, method?: InstallMethod) =>
+    `#/store/${encodeURIComponent(connector)}${preset ? '/' + encodeURIComponent(preset) : ''}${method && method !== 'koonj' ? '/' + method : ''}`,
+  /** The install instructions of a connector's default store. */
+  install: '#/install',
 }
 
 export function useRoute() {
-  const [route, setRoute] = useState(() => parseRoute(location.hash))
+  const [route, setRoute] = useState(() => parseRoute(typeof location === 'undefined' ? '' : location.hash))
   useEffect(() => {
-    const update = () => {
-      const next = parseRoute(location.hash)
-      setRoute(current => {
-        // Switching install tabs or connectors keeps the scroll position; changing page starts at the top.
-        if (current.page !== next.page) window.scrollTo({ top: 0 })
-        return next
-      })
-    }
+    const update = () => setRoute(parseRoute(location.hash))
     addEventListener('hashchange', update)
     return () => removeEventListener('hashchange', update)
   }, [])
