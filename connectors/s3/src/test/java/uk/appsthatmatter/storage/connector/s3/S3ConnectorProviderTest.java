@@ -27,12 +27,59 @@ class S3ConnectorProviderTest {
     @Test
     void presetsCoverTheFormerProviderTypes() {
         assertThat(provider.descriptor().presets()).extracting(p -> p.id())
-                .containsExactly("aws", "minio", "rustfs", "scality", "custom");
+                .containsExactly("aws", "minio", "rustfs", "scality", "gcs", "cloudflare-r2", "backblaze-b2", "wasabi",
+                        "digitalocean-spaces", "oracle", "ibm-cos", "ceph", "storagegrid", "dell-ecs", "hitachi-hcp",
+                        "cloudian", "huawei-obs", "alibaba-oss", "tencent-cos", "custom");
+        assertThat(provider.descriptor().presets()).allSatisfy(preset -> assertThat(S3Dialect.knows(preset.id()))
+                .as(preset.id()).isTrue());
         var aws = Connectors.withPresetDefaults(provider.descriptor(), ConnectionConfig.of("bucket", AccessRole.READ));
         assertThat(aws.options()).containsEntry("pathStyle", false).containsEntry("region", "us-east-1");
         var minio = Connectors.withPresetDefaults(provider.descriptor(),
                 new ConnectionConfig(null, "minio", "bucket", "https://minio", Map.of(), AccessRole.READ));
         assertThat(minio.options()).containsEntry("pathStyle", true);
+        var r2 = Connectors.withPresetDefaults(provider.descriptor(),
+                new ConnectionConfig(null, "cloudflare-r2", "bucket", "https://acct.r2.cloudflarestorage.com", Map.of(),
+                        AccessRole.READ));
+        assertThat(r2.options()).containsEntry("region", "auto").containsEntry("pathStyle", true);
+        var oss = Connectors.withPresetDefaults(provider.descriptor(),
+                new ConnectionConfig(null, "alibaba-oss", "bucket", "https://oss-cn-hangzhou.aliyuncs.com", Map.of(),
+                        AccessRole.READ));
+        assertThat(oss.options()).containsEntry("pathStyle", false);
+    }
+
+    @Test
+    void dialectsChooseClassesPerStore() {
+        var cool = WriteOptions.tier(StorageTier.COOL);
+        var archive = WriteOptions.tier(StorageTier.ARCHIVE);
+        assertThat(StorageClasses.storageClass(S3Dialect.of("minio"), archive)).isEqualTo("GLACIER");
+        assertThat(StorageClasses.storageClass(S3Dialect.of(null), cool)).isEqualTo("STANDARD_IA");
+        assertThat(StorageClasses.storageClass(S3Dialect.of("gcs"), cool)).isEqualTo("NEARLINE");
+        assertThat(StorageClasses.storageClass(S3Dialect.of("gcs"), archive)).isEqualTo("ARCHIVE");
+        assertThat(StorageClasses.storageClass(S3Dialect.of("cloudflare-r2"), archive)).isEqualTo("STANDARD_IA");
+        assertThat(StorageClasses.storageClass(S3Dialect.of("huawei-obs"), WriteOptions.tier(StorageTier.COLD)))
+                .isEqualTo("STANDARD_IA");
+        assertThat(StorageClasses.storageClass(S3Dialect.of("wasabi"), archive)).isNull();
+        assertThat(StorageClasses.storageClass(S3Dialect.of("wasabi"), WriteOptions.storageClass(StorageTier.HOT,
+                "COLD"))).isEqualTo("COLD");
+
+        assertThat(S3Dialect.of("gcs").requiresRestore("ARCHIVE")).isFalse();
+        assertThat(S3Dialect.of("tencent-cos").requiresRestore("ARCHIVE")).isTrue();
+        assertThat(S3Dialect.of("ibm-cos").requiresRestore("GLACIER")).isTrue();
+        assertThat(S3Dialect.of("ibm-cos").restoreTier()).isNotNull();
+        assertThat(S3Dialect.of("alibaba-oss").restoreTier()).isNull();
+        assertThat(S3Dialect.of("aws").restoreTime("DEEP_ARCHIVE")).hasHours(12);
+        assertThat(S3Dialect.of("aws").restoreTime("GLACIER")).hasHours(5);
+    }
+
+    @Test
+    void googleCloudStorageDefaultsItsEndpoint() throws IOException {
+        var gcs = new ConnectionConfig(null, "gcs", "bucket", null, Map.of(), AccessRole.READ);
+        assertThat(provider.validate(gcs, keys)).isEmpty();
+        try (var connector = Connectors.open(provider, gcs, keys, ConnectorContext.standalone("s3"))) {
+            assertThat(connector.location().namespace()).isEqualTo("s3:https://storage.googleapis.com/bucket");
+        }
+        assertThat(provider.validate(new ConnectionConfig(null, "wasabi", "bucket", null, Map.of(), AccessRole.READ),
+                keys)).containsExactly("S3-compatible storage requires an endpoint URL");
     }
 
     @Test
@@ -57,6 +104,10 @@ class S3ConnectorProviderTest {
         assertThat(StorageClasses.tier("INTELLIGENT_TIERING")).isEqualTo(StorageTier.COOL);
         assertThat(StorageClasses.tier("GLACIER_IR")).isEqualTo(StorageTier.COLD);
         assertThat(StorageClasses.tier("DEEP_ARCHIVE")).isEqualTo(StorageTier.ARCHIVE);
+        assertThat(StorageClasses.tier("NEARLINE")).isEqualTo(StorageTier.COOL);
+        assertThat(StorageClasses.tier("COLDLINE")).isEqualTo(StorageTier.COLD);
+        assertThat(StorageClasses.tier("ARCHIVE")).isEqualTo(StorageTier.ARCHIVE);
+        assertThat(StorageClasses.tier("ColdArchive")).isEqualTo(StorageTier.ARCHIVE);
         assertThat(StorageClasses.tier("VENDOR_SPECIFIC")).isNull();
         assertThat(StorageClasses.storageClass(WriteOptions.tier(StorageTier.ARCHIVE))).isEqualTo("GLACIER");
         assertThat(StorageClasses.storageClass(WriteOptions.storageClass(StorageTier.HOT, "DEEP_ARCHIVE")))

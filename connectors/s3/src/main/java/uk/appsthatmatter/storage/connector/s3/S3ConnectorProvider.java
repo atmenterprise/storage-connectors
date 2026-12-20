@@ -24,7 +24,8 @@ import java.util.Map;
 
 /**
  * Amazon S3 and S3-compatible stores. {@link ConnectionConfig#location()} is the bucket and
- * {@link ConnectionConfig#endpoint()} the service URL, which only the {@code aws} preset may leave out.
+ * {@link ConnectionConfig#endpoint()} the service URL, which only the {@code aws} and {@code gcs} presets may leave
+ * out. Each preset selects an {@link S3Dialect} for the store's storage classes and restores.
  *
  * <p>Settings: {@code max-connections} (default 64) and {@code connection-acquire-timeout} (default 10m) size the
  * pooled connections that multipart uploads share.
@@ -39,7 +40,8 @@ public class S3ConnectorProvider implements ConnectorProvider {
     static final ConfigSchema OPTIONS = ConfigSchema.of(
             ConfigField.string("region", "Region").withDefault("us-east-1")
                     .withPattern("[a-z0-9]+(?:-[a-z0-9]+)*").withMaxLength(32)
-                    .withDescription("The bucket's region. S3-compatible stores usually accept us-east-1."),
+                    .withDescription("The bucket's region. Stores whose endpoint names a region, such as Backblaze B2, "
+                            + "Wasabi or Oracle, need that region; others usually accept us-east-1."),
             ConfigField.string("prefix", "Object prefix").withFormat("relative-path").withMaxLength(1024)
                     .withDescription("Optional folder inside the bucket that the connection is limited to."),
             ConfigField.bool("pathStyle", "Path-style access").withDefault(true)
@@ -57,6 +59,21 @@ public class S3ConnectorProvider implements ConnectorProvider {
                     Preset.of("minio", "MinIO", "server"),
                     Preset.of("rustfs", "RustFS", "server"),
                     Preset.of("scality", "Scality", "server"),
+                    new Preset("gcs", "Google Cloud Storage (HMAC keys)", "cloud", Map.of("region", "auto")),
+                    new Preset("cloudflare-r2", "Cloudflare R2", "cloud", Map.of("region", "auto")),
+                    Preset.of("backblaze-b2", "Backblaze B2", "cloud"),
+                    Preset.of("wasabi", "Wasabi", "cloud"),
+                    Preset.of("digitalocean-spaces", "DigitalOcean Spaces", "cloud"),
+                    Preset.of("oracle", "Oracle Cloud Object Storage", "cloud"),
+                    Preset.of("ibm-cos", "IBM Cloud Object Storage", "cloud"),
+                    Preset.of("ceph", "Ceph RGW / Red Hat ODF", "server"),
+                    Preset.of("storagegrid", "NetApp StorageGRID", "server"),
+                    Preset.of("dell-ecs", "Dell ECS / ObjectScale", "server"),
+                    Preset.of("hitachi-hcp", "Hitachi HCP", "server"),
+                    Preset.of("cloudian", "Cloudian HyperStore", "server"),
+                    new Preset("huawei-obs", "Huawei Cloud OBS", "cloud", Map.of("pathStyle", false)),
+                    new Preset("alibaba-oss", "Alibaba Cloud OSS", "cloud", Map.of("pathStyle", false)),
+                    new Preset("tencent-cos", "Tencent Cloud COS", "cloud", Map.of("pathStyle", false)),
                     Preset.of("custom", "Other S3-compatible", "cloud-cog")),
             new ConnectorCapabilities(StorageKind.OBJECT, false, true, StubStrategy.NONE, true, false, false),
             OPTIONS,
@@ -71,7 +88,8 @@ public class S3ConnectorProvider implements ConnectorProvider {
         var problems = new ArrayList<>(ConnectorProvider.super.validate(config, credentials));
         if (!config.location().matches("[A-Za-z0-9][A-Za-z0-9._-]{1,254}")) problems.add("Enter a valid bucket name");
         if (config.endpoint() == null) {
-            if (config.preset() != null && !AWS_PRESET.equals(config.preset())) {
+            if (config.preset() != null && !AWS_PRESET.equals(config.preset())
+                    && S3Dialect.of(config.preset()).defaultEndpoint() == null) {
                 problems.add("S3-compatible storage requires an endpoint URL");
             }
         } else {
@@ -90,7 +108,8 @@ public class S3ConnectorProvider implements ConnectorProvider {
 
     @Override
     public Connector open(ConnectionConfig config, CredentialMaterial credentials, ConnectorContext context) throws IOException {
-        if (config.endpoint() != null) context.checkHost(URI.create(config.endpoint()).getHost());
+        String endpoint = config.endpoint() != null ? config.endpoint() : S3Dialect.of(config.preset()).defaultEndpoint();
+        if (endpoint != null) context.checkHost(URI.create(endpoint).getHost());
         return new S3Connector(config, credentials, context);
     }
 }
