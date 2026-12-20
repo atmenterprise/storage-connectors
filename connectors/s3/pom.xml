@@ -13,8 +13,8 @@
 
     <artifactId>storage-connector-s3</artifactId>
     <name>storage-connector-s3</name>
-    <description>Amazon S3 and S3-compatible object storage (MinIO, RustFS, Scality and others). Archive target with
-        Glacier restore.</description>
+    <description>Amazon S3 and S3-compatible object storage (MinIO, Google Cloud Storage, Cloudflare R2, Backblaze B2,
+        Wasabi, Ceph, StorageGRID, IBM, Oracle, Alibaba and others). Archive target with Glacier restore.</description>
 
     <dependencies>
         <dependency>

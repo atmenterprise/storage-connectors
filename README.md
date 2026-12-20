@@ -41,7 +41,7 @@ storage is behind them.
 | --- | --- | --- | --- | --- |
 | [`local`](docs/connectors/local.md) | Local directories, NAS and NFS mounts | `local`, `nas`, `nfs` | Source | Symbolic-link stubs, capacity |
 | [`smb`](docs/connectors/smb.md) | SMB shares mounted on the host, or UNC paths on Windows | `smb` | Source | Same behaviour as `local` |
-| [`s3`](docs/connectors/s3.md) | Amazon S3 and S3-compatible stores | `aws`, `minio`, `rustfs`, `scality`, `custom` | Target | Cold tiers with Glacier restore |
+| [`s3`](docs/connectors/s3.md) | Amazon S3 and S3-compatible stores | `aws`, `minio`, `rustfs`, `scality`, `gcs`, `cloudflare-r2`, `backblaze-b2`, `wasabi`, `digitalocean-spaces`, `oracle`, `ibm-cos`, `ceph`, `storagegrid`, `dell-ecs`, `hitachi-hcp`, `cloudian`, `huawei-obs`, `alibaba-oss`, `tencent-cos`, `custom` | Target | Cold tiers with Glacier restore; per-store storage classes |
 | [`gcs`](docs/connectors/gcs.md) | Google Cloud Storage | `gcs` | Target | Resumable, CRC32C-checked uploads |
 | [`azure-blob`](docs/connectors/azure-blob.md) | Azure Blob Storage and ADLS Gen2 | `blob`, `adls-gen2` | Target | Parallel block uploads, Archive-tier rehydration |
 | [`sharepoint`](docs/connectors/sharepoint.md) | SharePoint Online and OneDrive for Business | `sharepoint`, `onedrive` | Source and target | Microsoft Graph, QuickXorHash-checked uploads, capacity |

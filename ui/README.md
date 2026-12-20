@@ -19,6 +19,13 @@ Hash routes keep every page on `index.html`, so GitHub Pages needs no rewrites:
 The Install page is for everyone who uses the bundles, not just Koonj: it covers Koonj, Java applications (a Maven
 dependency, or a signed bundle loaded at runtime) and checking a download's SHA-256 and signature.
 
+## What's new
+
+`src/catalog/news.ts` lists presets worth announcing, such as the S3-compatible stores the `s3` connector gained. The
+Connectors page shows an announcement only once a published version carries one of its presets, and names that
+version, so it never announces a release that has not happened. Add an entry there when a connector gains presets.
+Connector cards fold preset lists longer than seven and show them all while the list is filtered.
+
 ## Brand
 
 `public/favicon.svg` is the product mark, in the Apps That Matter family shared with Koonj and openMarkdown: a

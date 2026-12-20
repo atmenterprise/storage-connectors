@@ -13,8 +13,6 @@ import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
-import software.amazon.awssdk.services.s3.model.StorageClass;
-import software.amazon.awssdk.services.s3.model.Tier;
 import software.amazon.awssdk.transfer.s3.S3TransferManager;
 import uk.appsthatmatter.storage.connector.api.Connector;
 import uk.appsthatmatter.storage.connector.api.ConnectorContext;
@@ -26,6 +24,7 @@ import uk.appsthatmatter.storage.connector.api.storage.EntryType;
 import uk.appsthatmatter.storage.connector.api.storage.FileAttributes;
 import uk.appsthatmatter.storage.connector.api.storage.ScannedFileInfo;
 import uk.appsthatmatter.storage.connector.api.storage.StorageLocation;
+import uk.appsthatmatter.storage.connector.api.storage.StorageTier;
 import uk.appsthatmatter.storage.connector.api.storage.WriteOptions;
 import uk.appsthatmatter.storage.connector.api.util.StoragePaths;
 
@@ -64,6 +63,7 @@ public final class S3Connector implements Connector {
     private final URI endpoint;
     private final String region;
     private final boolean pathStyle;
+    private final S3Dialect dialect;
     private final AccessRole access;
     private final S3Credentials.Provider credentials;
     private final System.Logger log;
@@ -80,7 +80,9 @@ public final class S3Connector implements Connector {
         String configuredPrefix = config.string("prefix");
         this.prefix = configuredPrefix == null ? null : nonEmpty(StoragePaths.trimSlashes(configuredPrefix));
         if (prefix != null) StoragePaths.requireSafe(prefix);
-        this.endpoint = config.endpoint() == null ? null : URI.create(config.endpoint());
+        this.dialect = S3Dialect.of(config.preset());
+        String configuredEndpoint = config.endpoint() != null ? config.endpoint() : dialect.defaultEndpoint();
+        this.endpoint = configuredEndpoint == null ? null : URI.create(configuredEndpoint);
         this.region = Objects.requireNonNullElse(config.string("region"), "us-east-1");
         this.pathStyle = config.bool("pathStyle", true);
         this.access = config.access();
@@ -190,7 +192,7 @@ public final class S3Connector implements Connector {
             var sample = client.listObjectsV2(request -> request.bucket(bucket).prefix(root).maxKeys(1)
                     .overrideConfiguration(options -> options.apiCallTimeout(METADATA_REQUEST_TIMEOUT))).contents();
             if (access.reads() && !sample.isEmpty() && sample.getFirst().key().startsWith(root)
-                    && !StorageClasses.RESTORE_REQUIRED.contains(sample.getFirst().storageClassAsString())) {
+                    && !dialect.requiresRestore(sample.getFirst().storageClassAsString())) {
                 try (var response = client.getObject(request -> request.bucket(bucket).key(sample.getFirst().key())
                         .overrideConfiguration(options -> options.apiCallTimeout(METADATA_REQUEST_TIMEOUT)))) {
                     response.read();
@@ -199,7 +201,8 @@ public final class S3Connector implements Connector {
             }
             if (access.writes()) {
                 String probe = key(StoragePaths.STAGING_PREFIX + UUID.randomUUID());
-                client.putObject(request -> request.bucket(bucket).key(probe).storageClass(StorageClass.STANDARD)
+                client.putObject(request -> request.bucket(bucket).key(probe)
+                                .storageClass(dialect.storageClass(StorageTier.HOT))
                                 .overrideConfiguration(options -> options.apiCallTimeout(METADATA_REQUEST_TIMEOUT)),
                         RequestBody.fromBytes(new byte[]{42}));
                 try (InputStream stream = client.getObject(request -> request.bucket(bucket).key(probe)
@@ -277,22 +280,27 @@ public final class S3Connector implements Connector {
             String objectKey = key(path);
             var head = client.headObject(request -> request.bucket(bucket).key(objectKey)
                     .overrideConfiguration(options -> options.apiCallTimeout(METADATA_REQUEST_TIMEOUT)));
-            StorageClass storageClass = head.storageClass();
-            if (storageClass != StorageClass.GLACIER && storageClass != StorageClass.DEEP_ARCHIVE) return Optional.empty();
+            String storageClass = head.storageClassAsString();
+            if (!dialect.requiresRestore(storageClass)) return Optional.empty();
             String restore = head.restore();
             if (restore != null && restore.contains("ongoing-request=\"false\"")) return Optional.empty();
             if (restore == null || !restore.contains("ongoing-request=\"true\"")) {
+                if (dialect.restoreTier() == null) {
+                    throw new StorageException(StorageException.Reason.UNSUPPORTED,
+                            "This store does not restore archived objects through its S3 API; restore it with the "
+                                    + "provider's console or API first");
+                }
                 try {
                     client.restoreObject(request -> request.bucket(bucket).key(objectKey)
                             .overrideConfiguration(options -> options.apiCallTimeout(METADATA_REQUEST_TIMEOUT))
                             .restoreRequest(restoreRequest -> restoreRequest.days(2)
-                                    .glacierJobParameters(parameters -> parameters.tier(Tier.STANDARD))));
+                                    .glacierJobParameters(parameters -> parameters.tier(dialect.restoreTier()))));
                 } catch (S3Exception failure) {
                     if (failure.awsErrorDetails() == null
                             || !"RestoreAlreadyInProgress".equals(failure.awsErrorDetails().errorCode())) throw failure;
                 }
             }
-            return Optional.of(Instant.now().plus(Duration.ofHours(storageClass == StorageClass.DEEP_ARCHIVE ? 12 : 5)));
+            return Optional.of(Instant.now().plus(dialect.restoreTime(storageClass)));
         });
     }
 
@@ -331,7 +339,7 @@ public final class S3Connector implements Connector {
     public void write(String path, InputStream data, long length, WriteOptions options) throws IOException {
         safe(path);
         var request = PutObjectRequest.builder().bucket(bucket).key(key(path))
-                .storageClass(StorageClasses.storageClass(options)).build();
+                .storageClass(StorageClasses.storageClass(dialect, options)).build();
         if (length <= MEMORY_FILE_LIMIT) {
             byte[] bytes = data.readNBytes((int) length);
             if (bytes.length != length) throw new IOException("Source ended before its cataloged length");
