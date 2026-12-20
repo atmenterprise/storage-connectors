@@ -157,5 +157,5 @@ Do not change module versions or push version tags; maintainers release from the
 
 ## License
 
-The project is licensed under the [GNU General Public License v2.0](LICENSE), and contributions are accepted under
-the same license.
+The project is copyright Apps That Matter and licensed under the [Apache License, Version 2.0](LICENSE). Contributions
+are accepted under the same license, as section 5 of the license describes. Keep the [NOTICE](NOTICE) file intact.

@@ -12,6 +12,20 @@
     <name>storage-connectors</name>
     <description>Installable, reusable storage connectors for products of apps that matter.</description>
     <url>https://github.com/atmenterprise/storage-connectors</url>
+    <inceptionYear>2026</inceptionYear>
+
+    <organization>
+        <name>Apps That Matter</name>
+        <url>https://www.appsthatmatter.uk/</url>
+    </organization>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
 
     <modules>
         <module>storage-connector-api</module>

@@ -14,7 +14,7 @@
   <a href="https://github.com/atmenterprise/storage-connectors/actions/workflows/ci.yml"><img src="https://github.com/atmenterprise/storage-connectors/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://github.com/atmenterprise/storage-connectors/releases/latest"><img src="https://img.shields.io/github/v/release/atmenterprise/storage-connectors" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Java-21%2B-252620" alt="Java 21 or newer">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0-blue" alt="License: GPL-2.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
 </p>
 
 <p align="center">
@@ -253,7 +253,8 @@ Bug reports, fixes and new connectors are welcome. [CONTRIBUTING.md](CONTRIBUTIN
 
 ## License
 
-[GNU General Public License v2.0](LICENSE).
+Copyright 2026 [Apps That Matter](https://www.appsthatmatter.uk/). Licensed under the
+[Apache License, Version 2.0](LICENSE); see [NOTICE](NOTICE) for the attribution to keep when you redistribute.
 
 Made by [Apps That Matter](https://www.appsthatmatter.uk/). Product names and brand marks belong to their owners and
 only identify the services that connectors talk to.
