@@ -28,7 +28,7 @@ import java.util.ServiceLoader;
 
 /**
  * Packages the module's jar and its runtime dependencies as a connector bundle, attached with classifier
- * {@code connector}. The descriptor is read from the module's own {@code ConnectorProvider}, so the bundle always
+ * {@code connector} unless {@code attach} is off. The descriptor is read from the module's own {@code ConnectorProvider}, so the bundle always
  * matches the code. {@code storage-connector-api} is left out: hosts provide it.
  */
 @Mojo(name = "bundle", defaultPhase = LifecyclePhase.PACKAGE, requiresDependencyResolution = ResolutionScope.RUNTIME,
@@ -59,6 +59,13 @@ public class BundleMojo extends AbstractMojo {
 
     @Parameter(property = "connector.bundle.skip", defaultValue = "false")
     private boolean skip;
+
+    /**
+     * Whether to attach the bundle to the project, so that {@code install} and {@code deploy} upload it with the jar.
+     * The release turns it off: bundles are published as GitHub release assets, not to Maven Central.
+     */
+    @Parameter(property = "connector.bundle.attach", defaultValue = "true")
+    private boolean attach;
 
     @Override
     public void execute() throws MojoExecutionException {
@@ -105,7 +112,7 @@ public class BundleMojo extends AbstractMojo {
                 }
                 getLog().info("Connector bundle " + descriptor.id() + "@" + descriptor.version() + " with "
                         + libraries.size() + " libraries: " + bundle);
-                projectHelper.attachArtifact(project, "zip", "connector", bundle.toFile());
+                if (attach) projectHelper.attachArtifact(project, "zip", "connector", bundle.toFile());
             }
         } catch (IOException failure) {
             throw new MojoExecutionException("Could not build the connector bundle: " + failure.getMessage(), failure);

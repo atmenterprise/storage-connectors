@@ -24,8 +24,6 @@ import java.util.List;
  * </pre>
  * {@code --url-template} sets each bundle's URL, with {@code {id}}, {@code {version}} and {@code {file}} placeholders.
  * {@code --merge} adds the bundles to a published catalog, whose signature ({@code CATALOG.sig}) is verified first.
- * <pre>
- * </pre>
  */
 public final class BundleTool {
     private BundleTool() {}

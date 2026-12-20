@@ -8,10 +8,11 @@ The catalog is how people and hosts find signed connector bundles.
 | Signed catalog index, for `KOONJ_CONNECTOR_CATALOG_URL` | <https://atmenterprise.github.io/storage-connectors/catalog.json> (signature in `catalog.json.sig`) |
 | Release public key, for `KOONJ_CONNECTOR_TRUSTED_KEYS` | <https://atmenterprise.github.io/storage-connectors/release-keys.pub>, also [`release-keys.pub`](release-keys.pub) here |
 | Bundles (`<id>-<version>.connector.zip`) | Assets of the GitHub release `v<version>`; the catalog links to each one |
-| Maven artifacts, for developers | GitHub Packages: `https://maven.pkg.github.com/atmenterprise/storage-connectors` |
+| Maven artifacts, for developers | Maven Central, group `uk.appsthatmatter`: <https://central.sonatype.com/namespace/uk.appsthatmatter> |
 
-End users download bundles from GitHub releases, which public repositories serve without signing in. GitHub Packages
-requires a token even to read public Maven packages, so it is only for developers who build against the API.
+End users download bundles from GitHub releases, which public repositories serve without signing in. Developers who
+build against the API, or use a connector as a dependency, get the POMs and jars from Maven Central. Bundles are not
+published to Maven Central.
 
 The index lists every published version of every connector, with each bundle's SHA-256, size, signer and descriptor.
 Hosts check the catalog signature, check a downloaded bundle against the SHA-256 pinned in the catalog, and then
@@ -35,6 +36,24 @@ check the bundle's own signature, so a compromised download location cannot subs
    Tag) under **Deployment branches and tags**. By default that environment accepts only the default branch, so a tag
    push fails at "Tag … is not allowed to deploy". Releases started with **Run workflow** from `main` don't need it.
 
+6. Set up publishing to Maven Central, under the namespace `uk.appsthatmatter`, which is already verified in the
+   [Central Portal](https://central.sonatype.com):
+
+   1. Create a GPG signing key and publish its public part, so that Central can check the signatures:
+
+      ```bash
+      gpg --quick-generate-key "Apps That Matter releases" ed25519 sign 3y
+      gpg --keyserver keyserver.ubuntu.com --send-keys <key ID>
+      ```
+
+      The key used for other Apps That Matter projects on Central works too.
+   2. In the Portal, under **View Account → Generate User Token**, create a token.
+   3. Add the Actions secrets `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` (the token), `GPG_PRIVATE_KEY` (from
+      `gpg --armor --export-secret-keys <key ID>`) and `GPG_PASSPHRASE`.
+
+   The GPG key signs the Maven artifacts for Central. It is separate from the Ed25519 release key above, which signs
+   bundles and the catalog.
+
 To rotate the key, add the new public key to `release-keys.pub` (it may hold several PEM blocks), release with the new
 private key, and remove the old public key once hosts trust the new one.
 
@@ -50,11 +69,23 @@ git tag v0.2.0 && git push origin v0.2.0
 [`release.yml`](../.github/workflows/release.yml) then:
 
 1. Checks the version; a manual run refuses one that is already tagged, so a released version is never rebuilt.
-2. Sets every module to that version, builds and tests, signs each bundle and publishes the Maven artifacts.
+2. Sets every module to that version, builds and tests, and signs each bundle. With the `release` Maven profile it
+   adds sources, Javadoc and GPG signatures to the jars and uploads them to the Central Portal, which validates them.
 3. Verifies the bundles against `release-keys.pub` and creates the GitHub release with them attached; a manual run
    creates the tag `v<version>` on the commit it built.
 4. Merges the bundles into the published catalog, after checking that catalog's signature, signs the result and
    deploys it to GitHub Pages with the catalog page.
+
+Then, in the [Central Portal](https://central.sonatype.com/publishing/deployments), check the deployment and press
+**Publish**. Uploads are not published automatically (`autoPublish` is off), so a broken release can still be dropped
+there. Artifacts appear on Maven Central within about 30 minutes of publishing.
+
+To upload to the Portal from your own machine instead, add the token to `~/.m2/settings.xml` under the server ID
+`central` and run:
+
+```bash
+MAVEN_GPG_PASSPHRASE=... mvn -P release deploy
+```
 
 Published versions never change. A version already in the catalog with a different SHA-256 fails the release; release
 a new patch version instead. Tags with a pre-release suffix, such as `v0.2.0-rc.1`, become GitHub pre-releases and

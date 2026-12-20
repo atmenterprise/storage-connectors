@@ -1,5 +1,6 @@
 package uk.appsthatmatter.storage.connector.api.credential;
 
+import uk.appsthatmatter.storage.connector.api.descriptor.CredentialKind;
 import uk.appsthatmatter.storage.connector.api.internal.Identifiers;
 
 import java.util.Map;

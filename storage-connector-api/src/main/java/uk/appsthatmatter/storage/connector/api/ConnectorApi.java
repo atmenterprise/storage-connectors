@@ -1,5 +1,7 @@
 package uk.appsthatmatter.storage.connector.api;
 
+import uk.appsthatmatter.storage.connector.api.descriptor.ConnectorDescriptor;
+
 /**
  * Version of this SPI. Connectors record the version they were built against in
  * {@link ConnectorDescriptor#apiVersion()}, and hosts refuse connectors they cannot run.

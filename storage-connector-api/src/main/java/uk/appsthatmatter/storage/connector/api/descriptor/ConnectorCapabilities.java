@@ -1,5 +1,7 @@
 package uk.appsthatmatter.storage.connector.api.descriptor;
 
+import uk.appsthatmatter.storage.connector.api.Connector;
+
 import java.util.Objects;
 
 /**

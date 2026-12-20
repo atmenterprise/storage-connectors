@@ -1,5 +1,7 @@
 package uk.appsthatmatter.storage.connector.api.storage;
 
+import uk.appsthatmatter.storage.connector.api.Connector;
+
 /**
  * Provider-neutral access tiers. Each connector maps these to its own storage classes, and maps the classes
  * it reads back to the nearest tier.

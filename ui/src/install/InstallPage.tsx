@@ -86,17 +86,13 @@ export function InstallPage({ catalogUrl, connector, method = 'koonj' }: { catal
           </ol>}
 
           {method === 'java' && <ol className="grid gap-6">
-            <Step number={1} title="Add the GitHub Packages repository">
-              <p>The Maven artifacts are published to GitHub Packages, which needs a token with the <code>read:packages</code> scope
-                even for public packages.</p>
-              <CodeBlock label="pom.xml and settings.xml" code={snippets.mavenRepository()} />
-            </Step>
-            <Step number={2} title="Either: depend on the connector">
-              <p>The simplest option: the connector and its libraries join your class path.</p>
+            <Step number={1} title="Either: depend on the connector">
+              <p>The simplest option: the connector and its libraries join your class path. The artifacts are on Maven
+                Central, so no extra repository or token is needed.</p>
               <CodeBlock label="pom.xml" code={snippets.mavenDependency(target)} />
               <CodeBlock label="Java" code={snippets.openOnClassPath(target)} />
             </Step>
-            <Step number={3} title="Or: load the signed bundle at runtime">
+            <Step number={2} title="Or: load the signed bundle at runtime">
               <p>Keeps the connector's libraries out of your class path and lets you add connectors without a rebuild.
                 Download the bundle and <code>release-keys.pub</code>, then verify and load it.</p>
               <CodeBlock label="pom.xml" code={snippets.runtimeDependencies(target.version)} />

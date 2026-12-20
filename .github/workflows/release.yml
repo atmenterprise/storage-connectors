@@ -2,12 +2,14 @@ name: Release
 
 # Publishes connector bundles for a version such as 0.2.0. Start it from Actions → Release → Run workflow with the
 # version (it tags the commit it built), or by pushing a tag such as v0.2.0. It publishes:
-#   - Maven artifacts to GitHub Packages, for developers;
+#   - POMs and jars, with sources, Javadoc and GPG signatures, to the Maven Central Portal, for developers. They are
+#     not public on Maven Central until a maintainer presses Publish in the Portal;
 #   - signed bundles as assets of the GitHub release, where end users and Koonj download them, with the bundle
 #     tool (storage-connector-bundle-<version>-tool.jar) so anyone can verify a download;
 #   - the signed catalog, merged with every earlier release, and the catalog page (the ui module) to GitHub Pages.
 # Needs the CONNECTOR_SIGNING_KEY secret (Ed25519 private key, PEM), the matching public key committed to
-# catalog/release-keys.pub, and Pages set to deploy from GitHub Actions. See catalog/README.md.
+# catalog/release-keys.pub, the Maven Central secrets CENTRAL_USERNAME, CENTRAL_PASSWORD, GPG_PRIVATE_KEY and
+# GPG_PASSPHRASE, and Pages set to deploy from GitHub Actions. See catalog/README.md.
 
 on:
   workflow_dispatch:
@@ -21,7 +23,6 @@ on:
 
 permissions:
   contents: write   # create the release
-  packages: write   # publish Maven artifacts
   pages: write      # deploy the catalog
   id-token: write   # required by actions/deploy-pages
 
@@ -44,7 +45,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-          server-id: github
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -56,6 +61,9 @@ jobs:
       - name: Check the release inputs
         env:
           CONNECTOR_SIGNING_KEY: ${{ secrets.CONNECTOR_SIGNING_KEY }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
@@ -72,22 +80,27 @@ jobs:
           if ! grep -q 'BEGIN PUBLIC KEY' catalog/release-keys.pub 2>/dev/null; then
             echo "::error::Commit the release public key to catalog/release-keys.pub"; exit 1
           fi
-          if [ -z "$CONNECTOR_SIGNING_KEY" ]; then
-            echo "::error::Set the CONNECTOR_SIGNING_KEY secret"; exit 1
-          fi
+          for secret in CONNECTOR_SIGNING_KEY CENTRAL_USERNAME CENTRAL_PASSWORD GPG_PRIVATE_KEY; do
+            if [ -z "${!secret}" ]; then echo "::error::Set the $secret secret"; exit 1; fi
+          done
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "TAG=v$VERSION" >> "$GITHUB_ENV"
 
       - name: Set the version
         run: mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false -DprocessAllModules
 
-      # One build produces the files for both GitHub Packages and the release, so both carry the same bytes.
-      # Published versions are immutable: if a later step fails, release a new patch version.
-      - name: Build, test, sign and publish Maven artifacts
+      # One build produces the files for both Maven Central and the release, so both carry the same bytes. The
+      # release profile adds sources, Javadoc and GPG signatures and uploads to the Central Portal, which validates
+      # the deployment before this step ends. Connector bundles are not uploaded there; they are release assets.
+      # Published versions are immutable: if a later step fails, drop the deployment in the Portal and release a
+      # new patch version.
+      - name: Build, test, sign and upload Maven artifacts to Maven Central
         env:
           CONNECTOR_SIGNING_KEY: ${{ secrets.CONNECTOR_SIGNING_KEY }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: mvn -B -ntp deploy -Dconnector.signing.key="$CONNECTOR_SIGNING_KEY"
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: mvn -B -ntp -P release deploy -Dconnector.signing.key="$CONNECTOR_SIGNING_KEY"
 
       - name: Collect and verify the bundles
         run: |

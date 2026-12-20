@@ -60,30 +60,12 @@ filled in for each connector and version.
 
 ### As a Maven dependency
 
-Artifacts are on GitHub Packages, which asks for a token even for public packages. Add a token with the
-`read:packages` scope to `~/.m2/settings.xml`:
-
-```xml
-<servers>
-    <server>
-        <id>github-storage-connectors</id>
-        <username>YOUR_GITHUB_USER</username>
-        <password>${env.GITHUB_TOKEN}</password>
-    </server>
-</servers>
-```
-
-Then add the repository and a connector to your `pom.xml`. The artifact is `storage-connector-<connector>`; use the
+Artifacts are on [Maven Central](https://central.sonatype.com/namespace/uk.appsthatmatter), under the group
+`uk.appsthatmatter`, so no extra repository or token is needed. Add a connector to your `pom.xml`. The artifact is
+`storage-connector-<connector>`; use the
 [latest release](https://github.com/atmenterprise/storage-connectors/releases/latest) as the version:
 
 ```xml
-<repositories>
-    <repository>
-        <id>github-storage-connectors</id>
-        <url>https://maven.pkg.github.com/atmenterprise/storage-connectors</url>
-    </repository>
-</repositories>
-
 <dependency>
     <groupId>uk.appsthatmatter</groupId>
     <artifactId>storage-connector-s3</artifactId>

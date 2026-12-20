@@ -1,6 +1,5 @@
 /** Copy-ready instructions for one connector version. Pure, so the install page and its tests share them. */
 export const repository = 'atmenterprise/storage-connectors'
-export const packagesUrl = `https://maven.pkg.github.com/${repository}`
 
 export interface Target {
   id: string
@@ -10,27 +9,9 @@ export interface Target {
   sha256: string
 }
 
-export function mavenRepository() {
-  return `<!-- pom.xml: GitHub Packages asks for a token even for public packages -->
-<repositories>
-    <repository>
-        <id>github-storage-connectors</id>
-        <url>${packagesUrl}</url>
-    </repository>
-</repositories>
-
-<!-- ~/.m2/settings.xml: a GitHub token with the read:packages scope -->
-<servers>
-    <server>
-        <id>github-storage-connectors</id>
-        <username>YOUR_GITHUB_USER</username>
-        <password>\${env.GITHUB_TOKEN}</password>
-    </server>
-</servers>`
-}
-
 export function mavenDependency(target: Target) {
-  return `<dependency>
+  return `<!-- pom.xml: from Maven Central, so no repository or token is needed -->
+<dependency>
     <groupId>uk.appsthatmatter</groupId>
     <artifactId>storage-connector-${target.id}</artifactId>
     <version>${target.version}</version>

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>uk.appsthatmatter</groupId>
@@ -10,7 +11,7 @@
     <packaging>pom</packaging>
 
     <name>storage-connectors</name>
-    <description>Installable, reusable storage connectors for products of apps that matter.</description>
+    <description>Installable, reusable storage connectors for Java, behind one small SPI.</description>
     <url>https://github.com/atmenterprise/storage-connectors</url>
     <inceptionYear>2026</inceptionYear>
 
@@ -26,6 +27,28 @@
             <distribution>repo</distribution>
         </license>
     </licenses>
+
+    <developers>
+        <developer>
+            <name>Rishu Shrivastava</name>
+            <organization>Apps That Matter</organization>
+            <organizationUrl>https://www.appsthatmatter.uk/</organizationUrl>
+        </developer>
+    </developers>
+
+    <!-- Modules keep these URLs as they are, instead of appending their artifact ID. -->
+    <scm child.scm.connection.inherit.append.path="false"
+         child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
+        <connection>scm:git:https://github.com/atmenterprise/storage-connectors.git</connection>
+        <developerConnection>scm:git:git@github.com:atmenterprise/storage-connectors.git</developerConnection>
+        <url>https://github.com/atmenterprise/storage-connectors</url>
+    </scm>
+
+    <issueManagement>
+        <system>GitHub</system>
+        <url>https://github.com/atmenterprise/storage-connectors/issues</url>
+    </issueManagement>
 
     <modules>
         <module>storage-connector-api</module>
@@ -44,15 +67,6 @@
         <module>connectors/hdfs</module>
         <module>ui</module>
     </modules>
-
-    <!-- Maven artifacts for developers. End users download bundles from GitHub releases (see catalog/README.md). -->
-    <distributionManagement>
-        <repository>
-            <id>github</id>
-            <name>GitHub Packages</name>
-            <url>https://maven.pkg.github.com/atmenterprise/storage-connectors</url>
-        </repository>
-    </distributionManagement>
 
     <properties>
         <skipTests>false</skipTests>
@@ -73,6 +87,10 @@
         <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
         <maven-dependency-plugin.version>3.7.0</maven-dependency-plugin.version>
         <maven-enforcer-plugin.version>3.5.0</maven-enforcer-plugin.version>
+        <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
+        <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
+        <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
+        <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
 
         <!-- Signing for connector bundles. Leave empty to build unsigned development bundles. -->
         <connector.signing.key/>
@@ -177,6 +195,33 @@
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-source-plugin</artifactId>
+                    <version>${maven-source-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-javadoc-plugin</artifactId>
+                    <version>${maven-javadoc-plugin.version}</version>
+                    <configuration>
+                        <!-- Every public type is documented, but not every parameter. -->
+                        <doclint>all,-missing</doclint>
+                        <!-- Not supported API; see AGENTS.md. -->
+                        <excludePackageNames>*.internal:*.internal.*</excludePackageNames>
+                        <legacyMode>true</legacyMode>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-gpg-plugin</artifactId>
+                    <version>${maven-gpg-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.sonatype.central</groupId>
+                    <artifactId>central-publishing-maven-plugin</artifactId>
+                    <version>${central-publishing-maven-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-plugin-plugin</artifactId>
                     <version>${maven-plugin-tools.version}</version>
                 </plugin>
@@ -225,4 +270,67 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            Publishes the POMs and jars, with sources, Javadoc and GPG signatures, to Maven Central:
+            mvn -P release deploy
+            Needs a GPG signing key and a Central Portal token in settings.xml under the server ID "central".
+            Connector bundles are not uploaded; they are GitHub release assets. See catalog/README.md.
+        -->
+        <profile>
+            <id>release</id>
+            <properties>
+                <connector.bundle.attach>false</connector.bundle.attach>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals><goal>jar-no-fork</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals><goal>jar</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals><goal>sign</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <!-- Check the deployment in the Central Portal, then publish it there. -->
+                            <autoPublish>false</autoPublish>
+                            <excludeArtifacts>
+                                <artifact>storage-connector-ui</artifact>
+                            </excludeArtifacts>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

@@ -1,6 +1,7 @@
 package uk.appsthatmatter.storage.connector.api.descriptor;
 
 import uk.appsthatmatter.storage.connector.api.config.ConfigSchema;
+import uk.appsthatmatter.storage.connector.api.credential.CredentialMaterial;
 import uk.appsthatmatter.storage.connector.api.internal.Identifiers;
 
 import java.util.Objects;

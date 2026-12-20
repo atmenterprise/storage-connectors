@@ -1,5 +1,8 @@
 package uk.appsthatmatter.storage.connector.api;
 
+import uk.appsthatmatter.storage.connector.api.config.AccessRole;
+import uk.appsthatmatter.storage.connector.api.descriptor.ConnectorCapabilities;
+import uk.appsthatmatter.storage.connector.api.descriptor.StubStrategy;
 import uk.appsthatmatter.storage.connector.api.storage.Commit;
 import uk.appsthatmatter.storage.connector.api.storage.FileAttributes;
 import uk.appsthatmatter.storage.connector.api.storage.ProviderChecksum;
