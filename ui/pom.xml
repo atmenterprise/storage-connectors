@@ -16,8 +16,11 @@
     <properties>
         <ui.skip>false</ui.skip>
         <ui.test.skip>${skipTests}</ui.test.skip>
-        <!-- The page is published to GitHub Pages, not to a Maven repository. -->
+        <!-- The page is published to GitHub Pages, not to a Maven repository: the release neither signs nor
+             installs it, and the release profile leaves it out of the Maven Central upload (excludeArtifacts). -->
         <maven.deploy.skip>true</maven.deploy.skip>
+        <maven.install.skip>true</maven.install.skip>
+        <gpg.skip>true</gpg.skip>
     </properties>
 
     <profiles>
