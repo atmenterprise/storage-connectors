@@ -155,7 +155,7 @@ version and an equal or lower minor version.
 | `connectors/` | One module per [connector](#connectors). |
 | `docs/connectors/` | The connector guides. |
 | `catalog/` | How releases publish bundles and the signed catalog index, and the release public key. |
-| `ui` | The public catalog page (React and Vite), built by Maven and deployed to GitHub Pages with the catalog. See [ui/README.md](ui/README.md). |
+| `ui` | The public catalog page (React and Vite), deployed to GitHub Pages separately from releases. See [ui/README.md](ui/README.md). |
 
 <details>
 <summary><b>Java packages</b></summary>

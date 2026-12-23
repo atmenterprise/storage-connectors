@@ -31,12 +31,9 @@ check the bundle's own signature, so a compromised download location cannot subs
    delete the file. `*.pem` is ignored by git so it cannot be committed by accident.
 3. Commit `catalog/release-keys.pub`. Hosts trust it, and the release workflow verifies every bundle and the
    published catalog against it.
-4. In the repository settings, under **Pages**, set the source to **GitHub Actions**.
-5. To release by pushing tags as well, open **Settings → Environments → github-pages** and add the rule `v*` (type
-   Tag) under **Deployment branches and tags**. By default that environment accepts only the default branch, so a tag
-   push fails at "Tag … is not allowed to deploy". Releases started with **Run workflow** from `main` don't need it.
-
-6. Set up publishing to Maven Central, under the namespace `uk.appsthatmatter`, which is already verified in the
+4. In the repository settings, under **Pages**, set the source to **GitHub Actions**. The page is only deployed from
+   `main`, which the `github-pages` environment allows by default.
+5. Set up publishing to Maven Central, under the namespace `uk.appsthatmatter`, which is already verified in the
    [Central Portal](https://central.sonatype.com):
 
    1. Create a GPG signing key and publish its public part, so that Central can check the signatures:
@@ -71,10 +68,10 @@ git tag v0.2.0 && git push origin v0.2.0
 1. Checks the version; a manual run refuses one that is already tagged, so a released version is never rebuilt.
 2. Sets every module to that version, builds and tests, and signs each bundle. With the `release` Maven profile it
    adds sources, Javadoc and GPG signatures to the jars and uploads them to the Central Portal, which validates them.
-3. Verifies the bundles against `release-keys.pub` and creates the GitHub release with them attached; a manual run
-   creates the tag `v<version>` on the commit it built.
-4. Merges the bundles into the published catalog, after checking that catalog's signature, signs the result and
-   deploys it to GitHub Pages with the catalog page.
+3. Verifies the bundles against `release-keys.pub`, merges them into the previous release's catalog after checking its
+   signature, and signs the result. It then creates the GitHub release with the bundles and catalog attached; a manual
+   run creates the tag `v<version>` on the commit it built.
+4. Starts the [Catalog page workflow](#deploying-the-catalog-page), which deploys the new catalog.
 
 Then, in the [Central Portal](https://central.sonatype.com/publishing/deployments), check the deployment and press
 **Publish**. Uploads are not published automatically (`autoPublish` is off), so a broken release can still be dropped
@@ -90,6 +87,16 @@ MAVEN_GPG_PASSPHRASE=... mvn -P release deploy
 Published versions never change. A version already in the catalog with a different SHA-256 fails the release; release
 a new patch version instead. Tags with a pre-release suffix, such as `v0.2.0-rc.1`, become GitHub pre-releases and
 still appear in the catalog.
+
+## Deploying the catalog page
+
+The page has its own workflow, [`pages.yml`](../.github/workflows/pages.yml), so changing it needs no release. The
+workflow runs when a change to `ui/` reaches `main`, after each release, and from **Actions → Catalog page → Run
+workflow**. It tests and builds the page from `main`, adds `catalog.json`, `catalog.json.sig` and `release-keys.pub`
+unchanged from the most recently published release, and deploys them together to GitHub Pages.
+
+Every release must therefore keep those three assets. If the page still shows the previous version after a release,
+run the workflow again.
 
 ## By hand
 
