@@ -1,0 +1,72 @@
+name: Catalog page
+
+# Deploys the catalog page (the ui module) to GitHub Pages, separately from connector releases. It runs when a change
+# to ui/ reaches main, when the Release workflow has published a version, or from Actions → Catalog page → Run workflow.
+#
+# Pages serves one site, so each deployment also carries the signed catalog that hosts read: catalog.json,
+# catalog.json.sig and release-keys.pub, copied unchanged from the newest release. They come from the release and not
+# from the live site, whose CDN can still serve the previous catalog for a while after a release.
+# Needs Pages set to deploy from GitHub Actions, and no other secrets. See catalog/README.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ui/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write      # deploy the page
+  id-token: write   # required by actions/deploy-pages
+
+concurrency:
+  group: pages      # every run deploys the newest catalog, so a queued run may replace an older one
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # A run started from another branch must not replace the public page.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: actions/configure-pages@v5
+
+      - name: Build and test the page
+        working-directory: ui
+        run: |
+          npm ci --include=dev --no-audit --no-fund
+          npm test
+          npm run build -- --outDir "$GITHUB_WORKSPACE/pages-dist" --emptyOutDir
+
+      - name: Add the signed catalog of the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release list --exclude-drafts --limit 100 --json tagName,publishedAt \
+            --jq 'max_by(.publishedAt).tagName // ""')
+          if [ -z "$TAG" ]; then
+            echo "::error::There is no release to take the catalog from; run the Release workflow first"; exit 1
+          fi
+          echo "Using the catalog of $TAG"
+          for file in catalog.json catalog.json.sig release-keys.pub; do
+            gh release download "$TAG" --pattern "$file" --dir pages-dist --clobber
+            # Hosts read these files from the same site, so never deploy the page without them.
+            if ! [ -s "pages-dist/$file" ]; then echo "::error::$TAG has no $file"; exit 1; fi
+          done
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages-dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

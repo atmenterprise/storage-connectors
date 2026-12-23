@@ -6,10 +6,11 @@ name: Release
 #     not public on Maven Central until a maintainer presses Publish in the Portal;
 #   - signed bundles as assets of the GitHub release, where end users and Koonj download them, with the bundle
 #     tool (storage-connector-bundle-<version>-tool.jar) so anyone can verify a download;
-#   - the signed catalog, merged with every earlier release, and the catalog page (the ui module) to GitHub Pages.
+#   - the signed catalog, merged with every earlier release, as assets of the same release. The Catalog page workflow
+#     (pages.yml), started at the end, deploys it to GitHub Pages with the page. Changes to the page need no release.
 # Needs the CONNECTOR_SIGNING_KEY secret (Ed25519 private key, PEM), the matching public key committed to
-# catalog/release-keys.pub, the Maven Central secrets CENTRAL_USERNAME, CENTRAL_PASSWORD, GPG_PRIVATE_KEY and
-# GPG_PASSPHRASE, and Pages set to deploy from GitHub Actions. See catalog/README.md.
+# catalog/release-keys.pub, and the Maven Central secrets CENTRAL_USERNAME, CENTRAL_PASSWORD, GPG_PRIVATE_KEY and
+# GPG_PASSPHRASE. See catalog/README.md.
 
 on:
   workflow_dispatch:
@@ -23,8 +24,7 @@ on:
 
 permissions:
   contents: write   # create the release
-  pages: write      # deploy the catalog
-  id-token: write   # required by actions/deploy-pages
+  actions: write    # start the Catalog page workflow
 
 concurrency:
   group: release    # each release merges into the catalog the previous one published
@@ -33,9 +33,6 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,13 +47,6 @@ jobs:
           server-password: CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - id: pages
-        uses: actions/configure-pages@v5
 
       - name: Check the release inputs
         env:
@@ -100,7 +90,7 @@ jobs:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: mvn -B -ntp -P release deploy -Dconnector.signing.key="$CONNECTOR_SIGNING_KEY"
+        run: mvn -B -ntp -P release deploy -Dui.skip -Dconnector.signing.key="$CONNECTOR_SIGNING_KEY"
 
       - name: Collect and verify the bundles
         run: |
@@ -110,18 +100,23 @@ jobs:
           cp connectors/*/target/*-"$VERSION".connector.zip dist/
           java -jar "$TOOL" verify --trusted-keys catalog/release-keys.pub dist/*.connector.zip
 
+      # From the newest release, not from Pages, whose CDN can still serve an older catalog.
       - name: Fetch the published catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir published
-          BASE="${{ steps.pages.outputs.base_url }}"
-          status=$(curl -sSL -o published/catalog.json -w '%{http_code}' "$BASE/catalog.json")
-          if [ "$status" = 200 ]; then
-            curl -fsSL -o published/catalog.json.sig "$BASE/catalog.json.sig"
+          PREVIOUS=$(gh release list --exclude-drafts --limit 100 --json tagName,publishedAt \
+            --jq 'max_by(.publishedAt).tagName // ""')
+          if [ -n "$PREVIOUS" ]; then
+            echo "Merging into the catalog of $PREVIOUS"
+            gh release download "$PREVIOUS" --pattern catalog.json --pattern catalog.json.sig --dir published
+            for file in catalog.json catalog.json.sig; do
+              if ! [ -s "published/$file" ]; then echo "::error::$PREVIOUS has no $file"; exit 1; fi
+            done
             echo "MERGE=published/catalog.json" >> "$GITHUB_ENV"
-          elif [ "$status" = 404 ]; then
-            echo "No catalog is published yet; this release starts it."
           else
-            echo "::error::Could not read the published catalog (HTTP $status)"; exit 1
+            echo "No catalog is published yet; this release starts it."
           fi
 
       - name: Build and sign the catalog
@@ -131,13 +126,10 @@ jobs:
           KEY="$RUNNER_TEMP/release-key.pem"
           (umask 077 && printf '%s\n' "$CONNECTOR_SIGNING_KEY" > "$KEY")
           trap 'rm -f "$KEY"' EXIT
-          mkdir pages-dist
+          mkdir catalog-dist
           java -jar "$TOOL" catalog --trusted-keys catalog/release-keys.pub --signing-key "$KEY" \
             --url-template "https://github.com/${GITHUB_REPOSITORY}/releases/download/v{version}/{file}" \
-            ${MERGE:+--merge "$MERGE"} --out pages-dist dist/*.connector.zip
-          # The catalog page, built by the ui module during the Maven build above.
-          cp -R ui/target/dist/. pages-dist/
-          cp catalog/release-keys.pub pages-dist/
+            ${MERGE:+--merge "$MERGE"} --out catalog-dist dist/*.connector.zip
 
       - name: Create the GitHub release
         env:
@@ -150,11 +142,12 @@ jobs:
           [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && tag="--target $GITHUB_SHA"
           gh release create "$TAG" $tag --generate-notes $prerelease \
             --title "Storage connectors $VERSION" \
-            dist/*.connector.zip pages-dist/catalog.json pages-dist/catalog.json.sig catalog/release-keys.pub \
+            dist/*.connector.zip catalog-dist/catalog.json catalog-dist/catalog.json.sig catalog/release-keys.pub \
             "$TOOL"
 
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: pages-dist
-      - id: deploy
-        uses: actions/deploy-pages@v4
+      # Runs on main, so a release never deploys an older page. If this fails, the release is still complete: start
+      # the Catalog page workflow by hand.
+      - name: Deploy the catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

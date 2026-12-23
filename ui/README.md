@@ -1,7 +1,8 @@
 # Connector catalog page
 
 The public page that lists every store the connectors reach, with downloads of the signed bundles from GitHub
-releases. The release workflow deploys it to GitHub Pages next to `catalog.json`.
+releases. Merging a change to `ui/` into `main` deploys it to GitHub Pages, next to the newest release's `catalog.json`,
+without a connector release; see [Deploying the catalog page](../catalog/README.md#deploying-the-catalog-page).
 
 Its layout and design follow ATM Support (`atm-support`): the app shell with a collapsible left sidebar (Ctrl/⌘ + B)
 and a top bar, the same design tokens (`src/app/styles.css`), buttons and badges (`src/shared/ui`) and the Geist font.
