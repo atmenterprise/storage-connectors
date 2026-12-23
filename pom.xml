@@ -58,6 +58,7 @@
         <module>storage-connector-rest</module>
         <module>connectors/local</module>
         <module>connectors/smb</module>
+        <module>connectors/webdav</module>
         <module>connectors/s3</module>
         <module>connectors/gcs</module>
         <module>connectors/azure-blob</module>
