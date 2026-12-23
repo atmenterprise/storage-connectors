@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App } from './App'
 import { parseRoute } from './router'
 import { catalogKey } from '../catalog/useCatalog'
-import { catalog, catalogWithStores } from '../catalog/catalog.fixture'
+import { catalog, catalogBeforeFileStores, catalogWithFileStores, catalogWithStores } from '../catalog/catalog.fixture'
 import { findStore, storesOf, targetOf } from '../catalog/stores'
 import { groupConnectors } from '../catalog/catalog'
 import * as snippets from '../install/snippets'
@@ -51,6 +51,32 @@ describe('catalog home', () => {
     expect(html).toContain('href="#/store/s3/cloudflare-r2"')
     expect(html).toContain('docs/connectors/s3.md#presets')
     expect(html).toContain('aria-label="New stores"')
+  })
+
+  it('gathers the announcements of one release in one notice, and folds away those of earlier releases', () => {
+    const html = render('#/', { format: 1, connectors: [...catalogWithStores.connectors, ...catalogWithFileStores.connectors] })
+    const [latest, earlier] = html.split('<details>')
+    expect(latest).toContain('>New in 1.13.0</h2>')
+    const [connectors, presets] = latest.split('>New connectors</h3>')[1].split('>More stores on existing connectors</h3>')
+    expect(connectors.match(/#\/store\//g)).toHaveLength(13)
+    expect(presets.split('</section>')[0].match(/#\/store\//g)).toHaveLength(11)
+    expect(latest).toContain('docs/connectors/smb-client.md')
+    for (const store of ['webdav/nextcloud', 'local/lustre', 'ltfs/ltfs']) expect(latest).toContain(`href="#/store/${store}"`)
+    expect(earlier.split('</details>')[0]).toContain('More S3-compatible stores')
+  })
+
+  it('words the notice of a new connector as new, not as one that gained stores', () => {
+    const only = (id: string) => render('#/', { format: 1, connectors: catalogWithFileStores.connectors.filter(entry => entry.id === id) })
+    expect(only('sftp')).toContain('The <code>sftp</code> connector is new.')
+    expect(only('webdav')).toContain('The <code>webdav</code> connector is new, with presets for 3 stores.')
+    expect(only('hdfs')).toContain('The <code>hdfs</code> connector has a preset for 1 more store.')
+    for (const id of ['sftp', 'webdav']) expect(only(id)).not.toContain('more store')
+  })
+
+  it('shows nothing of stores that no version offers yet', () => {
+    const html = render('#/', catalogBeforeFileStores)
+    for (const text of ['New in', 'Network protocols', 'Tape and', 'Nextcloud', 'Dropbox']) expect(html).not.toContain(text)
+    expect(html).toContain('>Big data and HPC<')
   })
 
   it('links to releases, documentation and support in the top bar', () => {

@@ -18,7 +18,10 @@ export interface Store {
   versions: CatalogEntry[]
   /** The first version that offered it. */
   since: string
-  /** Whether only the connector's newest version offers it, so it is new in that release. */
+  /**
+   * Whether only the connector's newest version offers it, so it is new in that release. A connector with a single
+   * version is new when that is the catalog's newest release and not its first.
+   */
   isNew: boolean
 }
 
@@ -39,10 +42,14 @@ export const storeGroups: StoreGroup[] = [
     description: 'S3-compatible object stores you run in your own data centre.' },
   { id: 'files', title: 'File shares and disks', label: 'Files and disks', icon: 'hard-drive',
     description: 'Local directories and network shares mounted on the host.' },
+  { id: 'network', title: 'Network protocols', label: 'Network protocols', icon: 'network',
+    description: 'File servers reached directly over SFTP, FTP, WebDAV or SMB, without mounting them.' },
   { id: 'documents', title: 'Documents and collaboration', label: 'Documents', icon: 'users',
     description: 'Document libraries and drives that people share and edit.' },
-  { id: 'data', title: 'Data platforms', label: 'Data platforms', icon: 'database',
-    description: 'Lakehouse volumes and Hadoop file systems.' },
+  { id: 'data', title: 'Big data and HPC', label: 'Big data and HPC', icon: 'database',
+    description: 'Lakehouse volumes, Hadoop, and parallel and clustered file systems.' },
+  { id: 'tape', title: 'Tape and offline archive', label: 'Tape and archive', icon: 'package',
+    description: 'Tape volumes for long-term copies.' },
   { id: 'other', title: 'Other storage', label: 'Other', icon: 'layers',
     description: 'Stores that fit no other group.' },
 ]
@@ -57,8 +64,13 @@ const placement: Record<string, string> = {
   's3/alibaba-oss': 'cloud', 's3/tencent-cos': 'cloud', 'gcs': 'cloud', 'azure-blob': 'cloud',
   's3': 'self-hosted',
   'local': 'files', 'smb': 'files',
-  'sharepoint': 'documents', 'google-drive': 'documents',
+  // Its own key: unlike smb, it connects to the server instead of using a mounted share.
+  'smb-client': 'network', 'sftp': 'network', 'webdav': 'network', 'ftp': 'network',
+  'sharepoint': 'documents', 'google-drive': 'documents', 'dropbox': 'documents', 'box': 'documents', 'egnyte': 'documents',
   'databricks': 'data', 'hdfs': 'data',
+  'local/lustre': 'data', 'local/spectrum-scale': 'data', 'local/beegfs': 'data', 'local/cephfs': 'data',
+  'local/glusterfs': 'data',
+  'ltfs': 'tape',
 }
 const byKind: Record<string, string> = { OBJECT: 'cloud', MOUNTED: 'files' }
 
@@ -81,6 +93,9 @@ function offers(entry: CatalogEntry, preset: string | null) {
 
 /** Every store of every connector, including presets that only older versions offer. */
 export function storesOf(connectors: ConnectorGroup[]): Store[] {
+  const releases = connectors.flatMap(connector => connector.versions.map(entry => entry.version)).sort(compareVersions)
+  const isLatestRelease = (version: string) =>
+    compareVersions(version, releases[releases.length - 1]) === 0 && compareVersions(version, releases[0]) > 0
   return connectors.flatMap(connector => {
     // Presets in the order of the newest version that has them; the newest version's name and icon win.
     const presets = new Map<string | null, { name: string; icon?: string }>()
@@ -98,7 +113,8 @@ export function storesOf(connectors: ConnectorGroup[]): Store[] {
       const since = versions.map(entry => entry.version).sort(compareVersions)[0]
       return {
         key: keyOf(connector.id, preset), connector, preset, name, icon, group: groupOf(connector, preset), versions, since,
-        isNew: connector.versions.length > 1 && versions.length === 1 && versions[0] === connector.versions[0],
+        isNew: versions.length === 1 && versions[0] === connector.versions[0]
+          && (connector.versions.length > 1 || isLatestRelease(versions[0].version)),
       }
     })
   })

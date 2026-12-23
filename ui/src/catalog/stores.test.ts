@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { groupConnectors, type CatalogDTO } from './catalog'
-import { catalog, catalogWithStores } from './catalog.fixture'
+import { catalog, catalogWithFileStores, catalogWithStores } from './catalog.fixture'
 import { findStore, groupStores, matchesStore, storesOf, targetOf } from './stores'
 
 const url = 'https://owner.github.io/repo/catalog.json'
@@ -28,14 +28,30 @@ describe('stores', () => {
     ])
   })
 
+  it('places file servers, parallel file systems, SaaS drives and tape', () => {
+    const groups = groupStores(stores(catalogWithFileStores))
+    expect(groups.map(({ group }) => group.title)).toEqual(['File shares and disks', 'Network protocols',
+      'Documents and collaboration', 'Big data and HPC', 'Tape and offline archive'])
+    expect(Object.fromEntries(groups.map(({ group, stores }) => [group.id, stores.map(store => store.key).sort()]))).toEqual({
+      files: ['local/efs', 'local/fsx-lustre', 'local/fsx-ontap', 'local/local', 'local/nas', 'local/nfs', 'smb/fsx-ontap',
+        'smb/fsx-windows', 'smb/smb'],
+      network: ['ftp/ftp', 'ftp/ftps', 'ftp/ftps-implicit', 'sftp/sftp', 'smb-client/smb-client', 'webdav/nextcloud',
+        'webdav/owncloud', 'webdav/webdav'],
+      documents: ['box/box', 'dropbox/business', 'dropbox/personal', 'egnyte/egnyte'],
+      data: ['hdfs/ezmeral', 'hdfs/httpfs', 'hdfs/knox', 'hdfs/webhdfs', 'local/beegfs', 'local/cephfs', 'local/glusterfs',
+        'local/lustre', 'local/spectrum-scale'],
+      tape: ['ltfs/ltfs'],
+    })
+  })
+
   it('places presets it does not know by their connector and kind', () => {
     const all = stores({ format: 1, connectors: [
-      { id: 'webdav', version: '1.0.0', url: 'https://e.example/w.zip', sha256: 'a'.repeat(64),
-        descriptor: { presets: [{ id: 'nextcloud', displayName: 'Nextcloud' }], capabilities: { kind: 'REMOTE_FS' } } },
+      { id: 'unheard-of', version: '1.0.0', url: 'https://e.example/w.zip', sha256: 'a'.repeat(64),
+        descriptor: { presets: [{ id: 'some-preset', displayName: 'Some preset' }], capabilities: { kind: 'REMOTE_FS' } } },
       { id: 's3', version: '1.0.0', url: 'https://e.example/s.zip', sha256: 'a'.repeat(64),
         descriptor: { presets: [{ id: 'new-store', displayName: 'New store' }], capabilities: { kind: 'OBJECT' } } },
     ] })
-    expect(findStore(all, 'webdav')!.group.id).toBe('other')
+    expect(findStore(all, 'unheard-of')!.group.id).toBe('other')
     expect(findStore(all, 's3', 'new-store')!.group.id).toBe('self-hosted')
   })
 
@@ -45,6 +61,18 @@ describe('stores', () => {
     const all = stores({ ...catalog, connectors: [...catalog.connectors, newest] })
     expect(findStore(all, 's3', 'wasabi')!.isNew).toBe(true)
     expect(findStore(all, 's3', 'minio')!.isNew).toBe(false)
+  })
+
+  it('marks the stores of a connector that arrived with the latest release as new', () => {
+    const all = stores(catalogWithFileStores)
+    for (const [connector, preset] of [['sftp', 'sftp'], ['webdav', 'nextcloud'], ['local', 'lustre']]) {
+      expect(findStore(all, connector, preset)!.isNew).toBe(true)
+    }
+    expect(findStore(all, 'local', 'nas')!.isNew).toBe(false)
+    // In a catalog's first release nothing is new, nor is a connector that later releases left out.
+    const sftp = catalogWithFileStores.connectors.filter(entry => entry.id === 'sftp')
+    expect(findStore(stores({ format: 1, connectors: sftp }), 'sftp')!.isNew).toBe(false)
+    expect(findStore(stores(catalogWithStores), 'gcs')!.isNew).toBe(false)
   })
 
   it('finds the default store of a connector, and nothing for unknown ones', () => {

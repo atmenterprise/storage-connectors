@@ -35,12 +35,19 @@ mvn package -pl ui                                # the catalog page: npm ci, Vi
 ```
 
 - Keep `-am` with `-pl`, so sibling modules and the bundle plugin are built from this checkout.
-- The S3, GCS and Azure conformance tests are **skipped**, not failed, unless their `S3_TEST_*`, `GCS_TEST_*` and
-  `AZURE_TEST_*` variables are set. A green local build does not mean they ran. When you change one of these
-  connectors, start its emulator with the commands in [CONTRIBUTING.md](CONTRIBUTING.md#testing), or say that the tests were
-  skipped.
-- SharePoint, Google Drive, Databricks and HDFS run the TCK against in-memory fakes in every build. Their
-  `*LiveConformanceTest` classes need real accounts.
+- How the TCK runs depends on the connector. A connector named here may not be in your checkout yet.
+
+  | Connectors | The TCK runs against |
+  | --- | --- |
+  | `local`, `smb`, `ltfs` | Temporary directories, in every build |
+  | `sharepoint`, `google-drive`, `databricks`, `hdfs`, `webdav`, `dropbox`, `box`, `egnyte` | In-memory fakes, in every build |
+  | `sftp`, `ftp` | Embedded servers, in every build |
+  | `s3`, `gcs`, `azure-blob`, `smb-client` | Containers, only when `S3_TEST_*`, `GCS_TEST_*`, `AZURE_TEST_*` or `SMB_TEST_*` are set |
+
+- Without those variables, the container tests are **skipped**, not failed, so a green local build does not mean they
+  ran. When you change one of these connectors, start its container with the commands in
+  [CONTRIBUTING.md](CONTRIBUTING.md#testing), or say that the tests were skipped.
+- `*LiveConformanceTest` classes need a real service or account, and are skipped without one.
 
 ## Rules for the API
 
@@ -74,7 +81,8 @@ mvn package -pl ui                                # the catalog page: npm ci, Vi
 3. Implement `ConnectorProvider` and `Connector` in `uk.appsthatmatter.storage.connector.<name>` (a short form of the id), and
    register the provider in `META-INF/services/uk.appsthatmatter.storage.connector.api.ConnectorProvider`.
 4. Extend `ConnectorConformanceTest`, and add a provider test for the descriptor and validation. If the service has no
-   emulator, write a fake on `FakeServer` so the TCK runs in every build. If it has one, start it in `ci.yml`.
+   emulator, use an embedded server, or write a fake on `FakeServer`, so the TCK runs in every build. If it has one,
+   start it in `ci.yml`.
 5. Write `docs/connectors/<id>.md`, and add the connector to the README's connector and package tables.
 6. Place the connector, or any preset that belongs elsewhere, in a group in `ui/src/catalog/stores.ts`. If the
    service has a brand mark, add it to `ui/src/shared/ui/connectorBrands.ts`.

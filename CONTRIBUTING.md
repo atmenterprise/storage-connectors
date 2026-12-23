@@ -50,7 +50,8 @@ connectors meet the same contract.
 
 | Connectors | How the conformance tests run |
 | --- | --- |
-| `local`, `smb` | In every build, against temporary directories |
+| Storage mounted on the host, such as `local` and `smb` | In every build, against temporary directories |
+| Services that a fake or an embedded server can stand in for | In every build, against that fake or server |
 | `sharepoint`, `google-drive`, `databricks`, `hdfs` | In every build, against in-memory fakes of each service's REST API |
 | `s3`, `gcs`, `azure-blob` | Only when a service is configured; otherwise they are **skipped** |
 
