@@ -58,8 +58,8 @@ storage is behind them.
 | [`ltfs`](docs/connectors/ltfs.md) | Tape, mounted with LTFS | `ltfs` | Target | Replaces files without copying them; capacity |
 
 Files are archived from a *source* and to a *target*, and recalled the other way. Each guide covers its connector's
-location, options, credentials, permissions and limits. Connectors and presets added after release 0.1.2 come with the
-next release; the [catalog](https://atmenterprise.github.io/storage-connectors/) lists what each version offers. See also
+location, options, credentials, permissions and limits. All of them are in release 0.1.3; the
+[catalog](https://atmenterprise.github.io/storage-connectors/) lists what each version offers. See also
 [Migrating Koonj's built-in connectors](docs/connectors/koonj-migration.md).
 
 ## Quick start
@@ -78,7 +78,7 @@ Artifacts are on [Maven Central](https://central.sonatype.com/namespace/uk.appst
 <dependency>
     <groupId>uk.appsthatmatter</groupId>
     <artifactId>storage-connector-s3</artifactId>
-    <version>0.1.2</version>
+    <version>0.1.3</version>
 </dependency>
 ```
 
@@ -105,7 +105,7 @@ opens the connector. Failures are `StorageException`s with a `reason()` such as 
 Download a bundle from the catalog or the GitHub release; no sign-in is needed. Check its signature before using it:
 
 ```bash
-VERSION=0.1.2
+VERSION=0.1.3
 BASE=https://github.com/atmenterprise/storage-connectors/releases/download/v$VERSION
 curl -fLO $BASE/s3-$VERSION.connector.zip
 curl -fLO $BASE/release-keys.pub
@@ -118,7 +118,7 @@ To load it at runtime, depend on `storage-connector-api` and `storage-connector-
 ```java
 var trusted = TrustedKeys.parse(Files.readString(Path.of("release-keys.pub")));
 var bundle = new BundleVerifier(trusted, false).verifyAndExtract(
-        Files.readAllBytes(Path.of("s3-0.1.2.connector.zip")), Path.of("connectors", "s3-0.1.2"));
+        Files.readAllBytes(Path.of("s3-0.1.3.connector.zip")), Path.of("connectors", "s3-0.1.3"));
 
 try (LoadedConnector loaded = LoadedConnector.load(bundle);
      Connector s3 = Connectors.open(loaded.provider(), config, credentials, ConnectorContext.standalone("s3"))) {
