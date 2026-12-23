@@ -18,7 +18,10 @@ export interface Store {
   versions: CatalogEntry[]
   /** The first version that offered it. */
   since: string
-  /** Whether only the connector's newest version offers it, so it is new in that release. */
+  /**
+   * Whether only the connector's newest version offers it, so it is new in that release. A connector with a single
+   * version is new when that is the catalog's newest release and not its first.
+   */
   isNew: boolean
 }
 
@@ -90,6 +93,9 @@ function offers(entry: CatalogEntry, preset: string | null) {
 
 /** Every store of every connector, including presets that only older versions offer. */
 export function storesOf(connectors: ConnectorGroup[]): Store[] {
+  const releases = connectors.flatMap(connector => connector.versions.map(entry => entry.version)).sort(compareVersions)
+  const isLatestRelease = (version: string) =>
+    compareVersions(version, releases[releases.length - 1]) === 0 && compareVersions(version, releases[0]) > 0
   return connectors.flatMap(connector => {
     // Presets in the order of the newest version that has them; the newest version's name and icon win.
     const presets = new Map<string | null, { name: string; icon?: string }>()
@@ -107,7 +113,8 @@ export function storesOf(connectors: ConnectorGroup[]): Store[] {
       const since = versions.map(entry => entry.version).sort(compareVersions)[0]
       return {
         key: keyOf(connector.id, preset), connector, preset, name, icon, group: groupOf(connector, preset), versions, since,
-        isNew: connector.versions.length > 1 && versions.length === 1 && versions[0] === connector.versions[0],
+        isNew: versions.length === 1 && versions[0] === connector.versions[0]
+          && (connector.versions.length > 1 || isLatestRelease(versions[0].version)),
       }
     })
   })

@@ -63,6 +63,18 @@ describe('stores', () => {
     expect(findStore(all, 's3', 'minio')!.isNew).toBe(false)
   })
 
+  it('marks the stores of a connector that arrived with the latest release as new', () => {
+    const all = stores(catalogWithFileStores)
+    for (const [connector, preset] of [['sftp', 'sftp'], ['webdav', 'nextcloud'], ['local', 'lustre']]) {
+      expect(findStore(all, connector, preset)!.isNew).toBe(true)
+    }
+    expect(findStore(all, 'local', 'nas')!.isNew).toBe(false)
+    // In a catalog's first release nothing is new, nor is a connector that later releases left out.
+    const sftp = catalogWithFileStores.connectors.filter(entry => entry.id === 'sftp')
+    expect(findStore(stores({ format: 1, connectors: sftp }), 'sftp')!.isNew).toBe(false)
+    expect(findStore(stores(catalogWithStores), 'gcs')!.isNew).toBe(false)
+  })
+
   it('finds the default store of a connector, and nothing for unknown ones', () => {
     const all = stores(catalogWithStores)
     expect(findStore(all, 's3')!.preset).toBe('aws')

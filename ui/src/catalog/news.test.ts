@@ -28,6 +28,14 @@ describe('connector news', () => {
     expect(news.filter(item => item.news.newConnector).map(item => item.group.versions.length)).toEqual(Array(8).fill(1))
   })
 
+  it('names the release rather than its pre-release, once it is published', () => {
+    const release = catalogWithFileStores.connectors.filter(entry => entry.id === 'sftp')
+    const candidate = release.map(entry => ({ ...entry, version: '1.13.0-rc.1' }))
+    const since = (connectors: typeof release) => publishedNews(groupConnectors({ format: 1, connectors })).map(item => item.since)
+    expect(since(candidate)).toEqual(['1.13.0-rc.1'])
+    expect(since([...candidate, ...release])).toEqual(['1.13.0'])
+  })
+
   it('gathers announcements by release, the newest first', () => {
     const both = { format: 1, connectors: [...catalogWithStores.connectors, ...catalogWithFileStores.connectors] }
     expect(newsByRelease(publishedNews(groupConnectors(both))).map(({ version, items }) => [version, items.length]))

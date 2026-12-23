@@ -119,7 +119,7 @@ export const connectorNews: ConnectorNews[] = [
 export interface PublishedNews {
   news: ConnectorNews
   group: ConnectorGroup
-  /** The first published version with any of the presets. */
+  /** The first published version with any of the presets, passing over pre-releases once a release has them. */
   since: string
   /** Display names of the announced presets in the newest version, in its order. */
   names: string[]
@@ -133,7 +133,8 @@ export function publishedNews(groups: ConnectorGroup[], items = connectorNews): 
     const announced = <T extends { id: string }>(presets: T[] | undefined) => (presets ?? []).filter(preset => news.presets.includes(preset.id))
     const carrying = group.versions.filter(entry => announced(entry.descriptor?.presets).length > 0)
     if (!carrying.length) return []
-    const since = carrying.map(entry => entry.version).sort(compareVersions)[0]
+    const versions = carrying.map(entry => entry.version).sort(compareVersions)
+    const since = versions.find(version => !version.split('+')[0].includes('-')) ?? versions[0]
     const names = announced(group.descriptor.presets).map(preset => preset.displayName || preset.id)
     return names.length ? [{ news, group, since, names }] : []
   })
