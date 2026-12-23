@@ -69,7 +69,7 @@ Artifacts are on [Maven Central](https://central.sonatype.com/namespace/uk.appst
 <dependency>
     <groupId>uk.appsthatmatter</groupId>
     <artifactId>storage-connector-s3</artifactId>
-    <version>0.1.1</version>
+    <version>0.1.2</version>
 </dependency>
 ```
 
@@ -96,7 +96,7 @@ opens the connector. Failures are `StorageException`s with a `reason()` such as 
 Download a bundle from the catalog or the GitHub release; no sign-in is needed. Check its signature before using it:
 
 ```bash
-VERSION=0.1.1
+VERSION=0.1.2
 BASE=https://github.com/atmenterprise/storage-connectors/releases/download/v$VERSION
 curl -fLO $BASE/s3-$VERSION.connector.zip
 curl -fLO $BASE/release-keys.pub
@@ -109,7 +109,7 @@ To load it at runtime, depend on `storage-connector-api` and `storage-connector-
 ```java
 var trusted = TrustedKeys.parse(Files.readString(Path.of("release-keys.pub")));
 var bundle = new BundleVerifier(trusted, false).verifyAndExtract(
-        Files.readAllBytes(Path.of("s3-0.1.1.connector.zip")), Path.of("connectors", "s3-0.1.1"));
+        Files.readAllBytes(Path.of("s3-0.1.2.connector.zip")), Path.of("connectors", "s3-0.1.2"));
 
 try (LoadedConnector loaded = LoadedConnector.load(bundle);
      Connector s3 = Connectors.open(loaded.provider(), config, credentials, ConnectorContext.standalone("s3"))) {
@@ -140,8 +140,8 @@ Koonj installs bundles from the signed catalog index; [catalog/README.md](catalo
 - **`ConnectorContext`** gives connectors a logger, metrics, their own settings (for example S3
   `max-connections`) and a host allow-list check. Connectors do not read environment variables.
 
-The API has its own semantic version, `ConnectorApi.VERSION`. A host runs connectors built against the same major
-version and an equal or lower minor version.
+The API has its own semantic version, `ConnectorApi.VERSION`, currently 1.2; connectors have been built against it
+since release 0.1.2. A host runs connectors built against the same major version and an equal or lower minor version.
 
 ## Repository layout
 
@@ -170,7 +170,7 @@ version and an equal or lower minor version.
 | `….api.util` | `StoragePaths`, `ConnectorVersion`, `Checksums`, `StagedData` |
 | `….api.internal` | Implementation helpers; not part of the supported API |
 | `uk.appsthatmatter.storage.connector.testkit` | `ConnectorConformanceTest` |
-| `uk.appsthatmatter.storage.connector.bundle` | The bundle format: `BundleWriter`, `BundleVerifier`, `BundleManifest`, `VerifiedBundle` |
+| `uk.appsthatmatter.storage.connector.bundle` | The bundle format: `BundleWriter`, `BundleVerifier`, `BundleManifest`, `VerifiedBundle`, `BundleException` |
 | `….bundle.signing` | `Ed25519Keys`, `TrustedKeys`, `DetachedSignature`, `Hashes` |
 | `….bundle.catalog` | `Catalog` |
 | `….bundle.loader` | `ConnectorClassLoader`, `LoadedConnector` |
@@ -213,7 +213,7 @@ See [catalog/README.md](catalog/README.md) for releases and the signed catalog i
 
 ## Building from source
 
-Needs JDK 21+, Maven 3.9+ and, for the catalog page, Node.js 20.19+.
+Needs JDK 21+, Maven 3.9+ and, for the catalog page, Node.js 22.12+, 24 or 26+.
 
 ```bash
 git clone https://github.com/atmenterprise/storage-connectors.git

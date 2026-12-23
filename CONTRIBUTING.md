@@ -31,7 +31,7 @@ You need:
 
 - JDK 21 or newer
 - Maven 3.9 or newer
-- Node.js 20.19 or newer, only for the catalog page in `ui`
+- Node.js 22.12+, 24 or 26+, only for the catalog page in `ui`
 - Docker, only for the S3, GCS and Azure conformance tests
 
 ```bash

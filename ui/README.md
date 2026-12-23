@@ -55,7 +55,7 @@ while only the connector's newest version offers it. Add an entry there when a c
 ## Build
 
 Maven builds it as the `storage-connector-ui` module: `npm ci`, the Vitest suite, then `vite build` into
-`target/dist`. It needs Node.js 20.19 or newer.
+`target/dist`. It needs Node.js 22.12+, 24 or 26+, as Vitest does.
 
 ```bash
 mvn -pl ui package          # build and test

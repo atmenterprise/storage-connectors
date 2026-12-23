@@ -23,7 +23,7 @@ as Maven dependencies; hosts such as Koonj install them at runtime from signed b
 
 ## Build and test
 
-Needs JDK 21+ and Maven 3.9+, and Node.js 20.19+ for `ui`. There is no Maven wrapper.
+Needs JDK 21+ and Maven 3.9+, and Node.js 22.12+, 24 or 26+ for `ui`. There is no Maven wrapper.
 
 ```bash
 mvn verify                                        # everything, as CI runs it

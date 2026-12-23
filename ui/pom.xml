@@ -11,7 +11,7 @@
     <packaging>pom</packaging>
     <name>storage connector ui</name>
     <description>The public connector catalog page (React and Vite), built into target/dist and deployed to GitHub Pages
-        with the signed catalog. Needs Node.js 20.19 or newer and npm; skip it with -Dui.skip.</description>
+        with the signed catalog. Needs Node.js 22.12+, 24 or 26+ and npm; skip it with -Dui.skip.</description>
 
     <properties>
         <ui.skip>false</ui.skip>
