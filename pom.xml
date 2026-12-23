@@ -61,6 +61,7 @@
         <module>connectors/s3</module>
         <module>connectors/gcs</module>
         <module>connectors/azure-blob</module>
+        <module>connectors/dropbox</module>
         <module>connectors/sharepoint</module>
         <module>connectors/google-drive</module>
         <module>connectors/databricks</module>
