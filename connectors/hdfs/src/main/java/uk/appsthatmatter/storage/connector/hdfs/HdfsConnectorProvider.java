@@ -26,8 +26,9 @@ import java.util.List;
 /**
  * Apache Hadoop HDFS through its REST API: WebHDFS on the NameNode ({@code webhdfs} preset, such as
  * {@code http://namenode:9870}), an HttpFS gateway ({@code httpfs}, such as {@code http://gateway:14000}) or Apache
- * Knox ({@code knox}, such as {@code https://knox:8443/gateway/default}). {@link ConnectionConfig#endpoint()} is that
- * URL and {@link ConnectionConfig#location()} an absolute HDFS path, such as {@code /archive/team-a}.
+ * Knox ({@code knox}, such as {@code https://knox:8443/gateway/default}). HPE Ezmeral Data Fabric, formerly MapR, is
+ * reached through its HttpFS service ({@code ezmeral}). {@link ConnectionConfig#endpoint()} is that URL and
+ * {@link ConnectionConfig#location()} an absolute HDFS path, such as {@code /archive/team-a}.
  *
  * <p>Kerberos uses SPNEGO with the host JVM's Kerberos configuration ({@code /etc/krb5.conf} or
  * {@code java.security.krb5.conf}). Settings: {@code max-retries}, {@code connect-timeout} and
@@ -39,6 +40,7 @@ public class HdfsConnectorProvider implements ConnectorProvider {
     public static final String WEBHDFS = "webhdfs";
     public static final String HTTPFS = "httpfs";
     public static final String KNOX = "knox";
+    public static final String EZMERAL = "ezmeral";
     public static final String SIMPLE = "simple";
     public static final String KERBEROS_KEYTAB = "kerberos-keytab";
     public static final String DELEGATION_TOKEN = "delegation-token";
@@ -48,7 +50,8 @@ public class HdfsConnectorProvider implements ConnectorProvider {
     private static final ConnectorDescriptor DESCRIPTOR = new ConnectorDescriptor(ID, VERSION, ConnectorApi.VERSION,
             "HDFS", "server",
             List.of(Preset.of(WEBHDFS, "WebHDFS (NameNode)", "server"), Preset.of(HTTPFS, "HttpFS gateway", "network"),
-                    Preset.of(KNOX, "Apache Knox", "shield")),
+                    Preset.of(KNOX, "Apache Knox", "shield"),
+                    Preset.of(EZMERAL, "HPE Ezmeral Data Fabric (HttpFS)", "server")),
             new ConnectorCapabilities(StorageKind.REMOTE_FS, true, true, StubStrategy.NONE, false, false, false),
             ConfigSchema.EMPTY,
             List.of(new CredentialKind(SIMPLE, "User name (simple authentication)", ConfigSchema.of(
@@ -62,7 +65,7 @@ public class HdfsConnectorProvider implements ConnectorProvider {
                     new CredentialKind(DELEGATION_TOKEN, "Delegation token", ConfigSchema.of(
                             ConfigField.string("token", "Delegation token").asRequired().asSecret().withMaxLength(8192)
                                     .withDescription("An HDFS delegation token in URL-safe string form, renewed by the host."))),
-                    new CredentialKind(BASIC, "User name and password (Knox)", ConfigSchema.of(
+                    new CredentialKind(BASIC, "User name and password (Knox, Ezmeral)", ConfigSchema.of(
                             ConfigField.string("username", "User name").asRequired().withMaxLength(256),
                             ConfigField.string("password", "Password").asRequired().asSecret().withMaxLength(1024)))),
             List.of(TICKET_CACHE));

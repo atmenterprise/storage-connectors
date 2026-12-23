@@ -8,6 +8,7 @@ import uk.appsthatmatter.storage.connector.api.StorageException;
 import uk.appsthatmatter.storage.connector.api.config.AccessRole;
 import uk.appsthatmatter.storage.connector.api.config.ConnectionConfig;
 import uk.appsthatmatter.storage.connector.api.credential.CredentialMaterial;
+import uk.appsthatmatter.storage.connector.api.descriptor.Preset;
 import uk.appsthatmatter.storage.connector.api.storage.ScannedFileInfo;
 import uk.appsthatmatter.storage.connector.api.storage.StorageTier;
 
@@ -59,6 +60,25 @@ class HdfsConnectorProviderTest {
             }
             assertThat(connector.listFiles("d")).hasSize(6);
             assertThat(hdfs.nodes.keySet()).noneMatch(path -> path.contains(".koonj-transfer/") && !path.endsWith(".koonj-transfer"));
+        }
+    }
+
+    @Test
+    void ezmeralPresetWorksThroughHttpFs() throws IOException {
+        assertThat(provider.descriptor().presets()).extracting(Preset::id)
+                .containsExactly("webhdfs", "httpfs", "knox", "ezmeral");
+        assertThat(provider.descriptor().preset(null).id()).isEqualTo("webhdfs");
+        try (var hdfs = new FakeWebHdfs()) {
+            hdfs.httpFsLike = true;
+            var config = new ConnectionConfig("test", "ezmeral", "/data/tck", hdfs.url(), Map.of(), AccessRole.READ_WRITE);
+            try (var connector = Connectors.open(provider, config, user, ConnectorContext.standalone("hdfs"))) {
+                connector.testAccess();
+                connector.write("d/f", bytes("v1"), 2, StorageTier.HOT);
+                connector.write("d/f", bytes("v2!"), 3, StorageTier.HOT);
+                assertThat(connector.stat("d/f")).hasValueSatisfying(info -> assertThat(info.sizeBytes()).isEqualTo(3));
+                connector.delete("d/f");
+                assertThat(connector.listFiles("d")).extracting(ScannedFileInfo::path).containsExactly("d");
+            }
         }
     }
 

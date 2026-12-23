@@ -1,12 +1,12 @@
 # hdfs connector
 
-Apache Hadoop HDFS, through the WebHDFS REST API that the NameNode, HttpFS and Apache Knox serve. It can be archived
-from and archived to.
+Apache Hadoop HDFS, through the WebHDFS REST API that the NameNode, HttpFS and Apache Knox serve, and HPE Ezmeral Data
+Fabric (formerly MapR) through HttpFS. It can be archived from and archived to.
 
 | | |
 | --- | --- |
 | Id | `hdfs` |
-| Presets | `webhdfs` (the NameNode, such as `http://namenode:9870`), `httpfs` (a gateway, such as `http://gateway:14000`), `knox` (such as `https://knox:8443/gateway/default`) |
+| Presets | `webhdfs` (the NameNode, such as `http://namenode:9870`), `httpfs` (a gateway, such as `http://gateway:14000`), `knox` (such as `https://knox:8443/gateway/default`), `ezmeral` (HPE Ezmeral Data Fabric through its HttpFS service, such as `https://node:14000`) |
 | Kind | `REMOTE_FS`; archive source and target, without cold tiers |
 | Stubs | `NONE`: archiving copies files and leaves the originals |
 | Location | An absolute HDFS path, such as `/archive/team-a` |
@@ -23,7 +23,7 @@ state (`UserGroupInformation`) to every host. The presets differ only in name; t
 | `kerberos-keytab` | `principal`, `keytab` (secret, base64): SPNEGO with a keytab. |
 | `kerberos-ticket-cache` | None. SPNEGO with the host user's ticket cache (`kinit`). |
 | `delegation-token` | `token` (secret): an HDFS delegation token the host obtains and renews. |
-| `basic` | `username`, `password` (secret): for Knox (or gateways behind a proxy). Only over `https`. |
+| `basic` | `username`, `password` (secret): for Knox, HttpFS on Ezmeral, or gateways behind a proxy. Only over `https`. |
 
 Kerberos uses the host JVM's Kerberos configuration (`/etc/krb5.conf`, or `-Djava.security.krb5.conf`) for the realm
 and KDCs, and asks for a ticket for `HTTP/<endpoint host>`. Each connection logs in with its own JAAS configuration,
@@ -40,6 +40,15 @@ the redirect. Hosts that cannot reach the DataNodes should use HttpFS or Knox, w
 
 With NameNode high availability, point the connection at HttpFS, Knox or the active NameNode: a standby NameNode
 answers with `StandbyException`, which surfaces as `ACCESS_DENIED`.
+
+## HPE Ezmeral Data Fabric
+
+Ezmeral has no NameNode, so the `ezmeral` preset needs the HttpFS service (the `mapr-httpfs` package) on a cluster node.
+Enter that node's URL, such as `https://node:14000`, and a path in the cluster's file system. Secure clusters accept a
+user name and password by default, so use `basic`; clusters that set up Kerberos for HttpFS can use the Kerberos kinds.
+MapR tickets (`maprsasl`) are not supported. The host JVM must trust the certificate that HttpFS presents.
+
+The preset is tested against a fake that behaves like HttpFS, not against a real Ezmeral cluster.
 
 ## Settings
 

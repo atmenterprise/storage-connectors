@@ -7,6 +7,7 @@ import uk.appsthatmatter.storage.connector.api.StorageException;
 import uk.appsthatmatter.storage.connector.api.config.AccessRole;
 import uk.appsthatmatter.storage.connector.api.config.ConnectionConfig;
 import uk.appsthatmatter.storage.connector.api.credential.CredentialMaterial;
+import uk.appsthatmatter.storage.connector.api.descriptor.Preset;
 import uk.appsthatmatter.storage.connector.testkit.ConnectorConformanceTest;
 
 import java.nio.file.Path;
@@ -33,6 +34,13 @@ class SmbConnectorTest extends ConnectorConformanceTest {
         assertThat(provider.validate(ConnectionConfig.of("smb://server/share", AccessRole.READ), CredentialMaterial.none())).isEmpty();
         assertThat(provider.validate(ConnectionConfig.of("share", AccessRole.READ), CredentialMaterial.none()))
                 .containsExactly("SMB requires an absolute mount path or a Windows UNC share");
+    }
+
+    @Test
+    void offersFsxPresetsAfterTheDefault() {
+        var descriptor = new SmbConnectorProvider().descriptor();
+        assertThat(descriptor.presets()).extracting(Preset::id).containsExactly("smb", "fsx-windows", "fsx-ontap");
+        assertThat(descriptor.preset(null).id()).isEqualTo("smb");
     }
 
     @Test
