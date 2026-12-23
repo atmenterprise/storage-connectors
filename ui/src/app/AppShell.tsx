@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { groupStores, matchesStore, type Store } from '../catalog/stores'
 import { StoreIcon } from '../shared/ui/ConnectorIcon'
-import { Icon, type IconName } from '../shared/ui/primitives'
+import { Icon } from '../shared/ui/primitives'
 import { cn } from '../lib/utils'
 import { routes } from './router'
+import { support } from './SiteFooter'
 
 export const repository = 'https://github.com/atmenterprise/storage-connectors'
 
@@ -45,30 +46,7 @@ function useDarkTheme() {
 
 const navItemClass = 'group flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-foreground'
 
-function NavItem({ href, label, title, active, collapsed, children, badge }: {
-  href: string; label: string; title?: string; active: boolean; collapsed: boolean; children: ReactNode; badge?: ReactNode
-}) {
-  return <a href={href} aria-current={active ? 'page' : undefined} aria-label={collapsed ? label : undefined}
-    title={collapsed ? label : title} className={cn(navItemClass, collapsed && 'justify-center px-0')}>
-    <span className="grid size-4 shrink-0 place-items-center opacity-90 group-aria-[current=page]:opacity-100">{children}</span>
-    {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
-    {!collapsed && badge}
-  </a>
-}
-
-function ActionItem({ label, icon, collapsed, onClick, href }: {
-  label: string; icon: IconName; collapsed: boolean; onClick?: () => void; href?: string
-}) {
-  const content = <>
-    <Icon name={icon} className="opacity-80" />
-    {!collapsed && <span className="truncate">{label}</span>}
-    {!collapsed && href && <Icon name="external" size={12} className="ml-auto opacity-60" />}
-  </>
-  const className = cn(navItemClass, collapsed && 'justify-center px-0')
-  return href
-    ? <a href={href} rel="noopener noreferrer" target="_blank" title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={className}>{content}</a>
-    : <button type="button" onClick={onClick} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={className}>{content}</button>
-}
+const topLinkClass = 'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60'
 
 export interface ShellProps {
   stores: Store[]
@@ -79,16 +57,32 @@ export interface ShellProps {
   children: ReactNode
 }
 
+function StoreLink({ store, active }: { store: Store; active: boolean }) {
+  const link = useRef<HTMLAnchorElement>(null)
+  // Arriving from the page or a link, the store can be below the fold of the panel.
+  useEffect(() => { if (active) link.current?.scrollIntoView?.({ block: 'nearest' }) }, [active])
+  return <a ref={link} href={routes.store(store.connector.id, store.preset)} aria-current={active ? 'page' : undefined}
+    title={`${store.name} · ${store.connector.displayName} connector`} className={navItemClass}>
+    <StoreIcon connectorId={store.connector.id} preset={store.preset} icon={store.icon}
+      kind={store.connector.descriptor.capabilities?.kind} size={16} />
+    <span className="min-w-0 flex-1 truncate">{store.name}</span>
+  </a>
+}
+
 /**
- * The left panel: every store, grouped as on the catalog page, each with its brand mark or icon. Collapsed, it shows
- * the icons alone, with their names as tooltips.
+ * The left panel: the groups of the catalog page, one open at a time, starting with the group of the store on screen.
+ * A search lists the matching stores of every group instead. Collapsed, it shows the groups' icons, and choosing one
+ * expands the panel with that group open.
  */
 function Sidebar({ stores, activeStore, home, loading, collapsed, onToggle, drawer, onClose }: Omit<ShellProps, 'children'> & {
   collapsed: boolean; onToggle?: () => void; drawer?: boolean; onClose?: () => void
 }) {
   const [filter, setFilter] = useState('')
-  const [dark, toggleTheme] = useDarkTheme()
-  const groups = groupStores(stores.filter(store => matchesStore(store, filter)))
+  const searching = !collapsed && filter.trim() !== ''
+  const groups = groupStores(searching ? stores.filter(store => matchesStore(store, filter)) : stores)
+  const activeGroup = stores.find(store => store.key === activeStore)?.group.id
+  const [open, setOpen] = useState(activeGroup)
+  useEffect(() => { if (activeGroup) setOpen(activeGroup) }, [activeGroup, activeStore])
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
 
   return <aside aria-label="Stores" className={cn('flex shrink-0 flex-col border-r bg-sidebar transition-[width] duration-200',
@@ -123,28 +117,40 @@ function Sidebar({ stores, activeStore, home, loading, collapsed, onToggle, draw
     </div>}
 
     <nav id="store-navigation" aria-label="Stores by group" className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-      <NavItem href={routes.catalog} label="All stores" active={home} collapsed={collapsed}><Icon name="grid" /></NavItem>
+      <a href={routes.catalog} aria-current={home ? 'page' : undefined} aria-label={collapsed ? 'All stores' : undefined}
+        title={collapsed ? 'All stores' : undefined} className={cn(navItemClass, collapsed && 'justify-center px-0')}>
+        <Icon name="grid" />{!collapsed && <span className="flex-1">All stores</span>}</a>
       {loading && !collapsed && <p className="px-2 py-3 text-[13px] text-muted-foreground">Loading the catalog…</p>}
-      {!loading && filter && !groups.length && <p className="px-2 py-3 text-[13px] text-muted-foreground">No stores match “{filter}”.</p>}
-      {groups.map(({ group, stores: items }) => <section key={group.id} aria-labelledby={`nav-${group.id}`} className="mt-3">
-        {collapsed ? <hr className="mx-1 mb-2 border-border" />
-          : <h2 id={`nav-${group.id}`} className="mb-1 flex items-center justify-between px-2 text-[11px] font-medium text-muted-foreground">
-              {group.title}<span className="tabular-nums opacity-70">{items.length}</span></h2>}
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5" aria-label={collapsed ? group.title : undefined}>{items.map(store => <li key={store.key}>
-          <NavItem href={routes.store(store.connector.id, store.preset)} label={store.name} active={store.key === activeStore}
-            title={`${store.name} · ${store.connector.displayName} connector`} collapsed={collapsed}
-            badge={store.isNew && <span className="shrink-0 rounded-full bg-brand px-1.5 text-[10px] leading-4 font-semibold text-brand-foreground">New</span>}>
-            <StoreIcon connectorId={store.connector.id} preset={store.preset} icon={store.icon}
-              kind={store.connector.descriptor.capabilities?.kind} size={16} />
-          </NavItem>
-        </li>)}</ul>
-      </section>)}
+      {!loading && searching && !groups.length && <p role="status" className="px-2 py-3 text-[13px] text-muted-foreground">No stores match “{filter}”.</p>}
+      <div className={cn('mt-2 grid grid-cols-[minmax(0,1fr)] border-t pt-2', searching ? 'gap-3' : 'gap-0.5')}>
+        {groups.map(({ group, stores: items }) => {
+          const expanded = !collapsed && (searching || open === group.id)
+          const listId = `${drawer ? 'drawer' : 'nav'}-${group.id}`
+          const list = expanded && <ul id={listId} aria-label={group.title}
+            className={cn('grid grid-cols-[minmax(0,1fr)] gap-0.5', !searching && 'my-1 ml-4 border-l pl-2')}>
+            {items.map(store => <li key={store.key}><StoreLink store={store} active={store.key === activeStore} /></li>)}</ul>
+          if (searching) return <section key={group.id}>
+            <h2 className="mb-1 px-2 text-[11px] font-medium text-muted-foreground">{group.label}</h2>{list}</section>
+          return <section key={group.id}>
+            <button type="button" aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
+              aria-label={collapsed ? group.title : undefined} title={group.title}
+              onClick={() => {
+                if (collapsed) { setOpen(group.id); onToggle?.() } else setOpen(expanded ? undefined : group.id)
+              }}
+              className={cn(navItemClass, collapsed && 'justify-center px-0', expanded && 'text-foreground',
+                activeGroup === group.id && (collapsed ? 'bg-sidebar-accent text-foreground' : 'text-foreground'))}>
+              <Icon name={group.icon} />
+              {!collapsed && <>
+                <span className="min-w-0 flex-1 truncate text-left">{group.label}</span>
+                <span className="text-[11px] font-normal text-muted-foreground tabular-nums">{items.length}</span>
+                <Icon name="chevron-right" size={14} className={cn('opacity-60 transition-transform', expanded && 'rotate-90')} />
+              </>}
+            </button>
+            {list}
+          </section>
+        })}
+      </div>
     </nav>
-
-    <div className="grid shrink-0 gap-0.5 border-t p-2">
-      <ActionItem label={dark ? 'Light theme' : 'Dark theme'} icon={dark ? 'sun' : 'moon'} collapsed={collapsed} onClick={toggleTheme} />
-      <ActionItem label="Source on GitHub" icon="code" collapsed={collapsed} href={repository} />
-    </div>
   </aside>
 }
 
@@ -152,6 +158,7 @@ function Sidebar({ stores, activeStore, home, loading, collapsed, onToggle, draw
 export function AppShell({ children, ...props }: ShellProps) {
   const [collapsed, toggle] = useSidebarCollapsed()
   const [drawer, setDrawer] = useState(false)
+  const [dark, toggleTheme] = useDarkTheme()
   const main = useRef<HTMLElement>(null)
   // A new page or store starts at its top; switching install tabs keeps the scroll position.
   const page = props.home ? 'home' : props.activeStore
@@ -177,11 +184,17 @@ export function AppShell({ children, ...props }: ShellProps) {
         </a>
         <nav aria-label="Links" className="ml-auto flex items-center gap-1">
           <a href={`${repository}/releases`} rel="noopener noreferrer" target="_blank"
-            className="hidden h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground sm:inline-flex">
+            className={cn(topLinkClass, 'max-sm:hidden')}>
             Releases <Icon name="external" size={12} /></a>
           <a href={`${repository}#readme`} rel="noopener noreferrer" target="_blank"
-            className="hidden h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground sm:inline-flex">
+            className={cn(topLinkClass, 'max-sm:hidden')}>
             Documentation <Icon name="external" size={12} /></a>
+          <a href={support} rel="noopener noreferrer" target="_blank" className={cn(topLinkClass, 'max-sm:hidden')}>
+            Support <Icon name="external" size={12} /></a>
+          <a href={repository} rel="noopener noreferrer" target="_blank" aria-label="Source on GitHub" title="Source on GitHub"
+            className={cn(topLinkClass, 'px-2')}><Icon name="code" /></a>
+          <button type="button" onClick={toggleTheme} aria-label={dark ? 'Light theme' : 'Dark theme'}
+            title={dark ? 'Light theme' : 'Dark theme'} className={cn(topLinkClass, 'px-2')}><Icon name={dark ? 'sun' : 'moon'} /></button>
         </nav>
       </header>
       <main id="main" ref={main} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">{children}</main>

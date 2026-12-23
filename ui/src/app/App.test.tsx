@@ -18,11 +18,11 @@ function render(hash: string, data: unknown = catalog) {
 }
 
 describe('catalog home', () => {
-  it('groups every store in the sidebar and on the page, with its icon and a link to it', () => {
+  it('groups every store on the page, with its icon and a link to it', () => {
     const html = render('#/', catalogWithStores)
     expect(html).toContain('aria-label="Stores by group"')
-    expect(html.match(/>Cloud object storage</g)).toHaveLength(2)
-    expect(html.match(/>Self-hosted object storage</g)).toHaveLength(2)
+    expect(html).toContain('>Cloud object storage<')
+    expect(html).toContain('>Self-hosted object storage<')
     expect(html).toContain('href="#/store/s3/aws"')
     expect(html).toContain('href="#/store/s3/custom"')
     expect(html).toContain('href="#/store/gcs"')
@@ -30,6 +30,16 @@ describe('catalog home', () => {
     for (const color of ['#569A31', '#C72E49', '#F38020']) expect(html).toContain(`fill="${color}"`)
     expect(html).not.toContain('role="img"')
     expect(html).toContain('10 stores · 2 connectors · Latest release 1.12.0')
+  })
+
+  it('keeps the sidebar groups closed on the home page and opens only the group of the store on screen', () => {
+    const groups = (html: string) => [...html.matchAll(/<button[^>]*aria-expanded="(true|false)"[^>]*title="([^"]+ storage)"/g)]
+      .map(([, expanded, title]) => [title, expanded])
+    expect(groups(render('#/', catalogWithStores)))
+      .toEqual([['Cloud object storage', 'false'], ['Self-hosted object storage', 'false']])
+    const html = render('#/store/s3/minio', catalogWithStores)
+    expect(groups(html)).toEqual([['Cloud object storage', 'false'], ['Self-hosted object storage', 'true']])
+    expect(html).toMatch(/href="#\/store\/s3\/minio" aria-current="page"/)
   })
 
   it('announces new S3-compatible stores once they are published, linking to each', () => {
@@ -41,6 +51,20 @@ describe('catalog home', () => {
     expect(html).toContain('href="#/store/s3/cloudflare-r2"')
     expect(html).toContain('docs/connectors/s3.md#presets')
     expect(html).toContain('aria-label="New stores"')
+  })
+
+  it('links to releases, documentation and support in the top bar', () => {
+    const bar = render('#/').split('<header')[1].split('</header>')[0]
+    expect(bar).toContain('href="https://support.appsthatmatter.uk"')
+    for (const label of ['Releases', 'Documentation', 'Support']) expect(bar).toContain(`>${label} <svg`)
+  })
+
+  it('ends with the Apps That Matter footer, opening other sites in a new tab', () => {
+    const footer = render('#/').split('<footer')[1]
+    for (const href of ['https://support.appsthatmatter.uk', 'https://discord.gg/2BaYR5xCqf', 'https://www.appsthatmatter.uk/blog/',
+      'https://www.appsthatmatter.uk/langbraid/']) expect(footer).toContain(`href="${href}" target="_blank" rel="noopener noreferrer"`)
+    expect(footer).toContain('href="#/"')
+    expect(footer).not.toContain('x.com')
   })
 
   it('escapes catalog text', () => {
