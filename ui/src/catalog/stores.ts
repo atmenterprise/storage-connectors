@@ -25,23 +25,25 @@ export interface Store {
 export interface StoreGroup {
   id: string
   title: string
+  /** The short title in the sidebar. */
+  label: string
   description: string
   icon: IconName
 }
 
 /** The groups of the catalog's navigation, in order. */
 export const storeGroups: StoreGroup[] = [
-  { id: 'cloud', title: 'Cloud object storage', icon: 'cloud',
+  { id: 'cloud', title: 'Cloud object storage', label: 'Cloud', icon: 'cloud',
     description: 'Buckets and containers at public cloud providers.' },
-  { id: 'self-hosted', title: 'Self-hosted object storage', icon: 'server',
+  { id: 'self-hosted', title: 'Self-hosted object storage', label: 'Self-hosted', icon: 'server',
     description: 'S3-compatible object stores you run in your own data centre.' },
-  { id: 'files', title: 'File shares and disks', icon: 'hard-drive',
+  { id: 'files', title: 'File shares and disks', label: 'Files and disks', icon: 'hard-drive',
     description: 'Local directories and network shares mounted on the host.' },
-  { id: 'documents', title: 'Documents and collaboration', icon: 'users',
+  { id: 'documents', title: 'Documents and collaboration', label: 'Documents', icon: 'users',
     description: 'Document libraries and drives that people share and edit.' },
-  { id: 'data', title: 'Data platforms', icon: 'database',
+  { id: 'data', title: 'Data platforms', label: 'Data platforms', icon: 'database',
     description: 'Lakehouse volumes and Hadoop file systems.' },
-  { id: 'other', title: 'Other storage', icon: 'layers',
+  { id: 'other', title: 'Other storage', label: 'Other', icon: 'layers',
     description: 'Stores that fit no other group.' },
 ]
 

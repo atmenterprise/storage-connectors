@@ -12,8 +12,9 @@ TanStack Query. Keep new colors in the tokens and new controls in `src/shared/ui
 ## Stores and groups
 
 People look for the storage they use, not for a connector, so the page is organised by store: each preset of each
-connector, such as MinIO on the `s3` connector, is one store. A connector without presets is one store. The left panel
-lists every store in groups, each with its icon, and so does the home page.
+connector, such as MinIO on the `s3` connector, is one store. A connector without presets is one store. The home page
+lists every store in groups, each with its icon. The left panel lists the groups and opens one at a time, starting with
+that of the store on screen; its search lists matching stores from every group.
 
 - `src/catalog/stores.ts` derives the stores from the catalog and places them in groups: cloud object storage,
   self-hosted object storage, file shares and disks, documents and collaboration, and data platforms. A preset that
@@ -42,7 +43,7 @@ or a signed bundle loaded at runtime) and checking a download's SHA-256 and sign
 
 `src/catalog/news.ts` lists presets worth announcing, such as the S3-compatible stores the `s3` connector gained. The
 home page shows an announcement only once a published version carries one of its presets, and names that version, so
-it never announces a release that has not happened. It links to each new store, and the sidebar marks a store "New"
+it never announces a release that has not happened. It links to each new store, and the home page marks a store "New"
 while only the connector's newest version offers it. Add an entry there when a connector gains presets.
 
 ## Brand
