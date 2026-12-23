@@ -31,7 +31,10 @@ public class SmbConnectorProvider implements ConnectorProvider {
     public static final String VERSION = ConnectorVersion.of(SmbConnectorProvider.class);
 
     private static final ConnectorDescriptor DESCRIPTOR = new ConnectorDescriptor(ID, VERSION, ConnectorApi.VERSION,
-            "SMB share", "network", List.of(Preset.of("smb", "SMB share", "network")),
+            "SMB share", "network",
+            List.of(Preset.of("smb", "SMB share", "network"),
+                    Preset.of("fsx-windows", "Amazon FSx for Windows File Server", "cloud"),
+                    Preset.of("fsx-ontap", "Amazon FSx for NetApp ONTAP (SMB)", "cloud")),
             LocalConnectorProvider.CAPABILITIES, ConfigSchema.EMPTY, List.of(),
             List.of(LocalConnectorProvider.HOST_IDENTITY));
 

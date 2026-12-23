@@ -2,6 +2,8 @@ package uk.appsthatmatter.storage.connector.local;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import uk.appsthatmatter.storage.connector.api.Connector;
 import uk.appsthatmatter.storage.connector.api.ConnectorContext;
 import uk.appsthatmatter.storage.connector.api.Connectors;
@@ -9,6 +11,7 @@ import uk.appsthatmatter.storage.connector.api.StorageException;
 import uk.appsthatmatter.storage.connector.api.config.AccessRole;
 import uk.appsthatmatter.storage.connector.api.config.ConnectionConfig;
 import uk.appsthatmatter.storage.connector.api.credential.CredentialMaterial;
+import uk.appsthatmatter.storage.connector.api.descriptor.Preset;
 import uk.appsthatmatter.storage.connector.api.storage.EntryType;
 import uk.appsthatmatter.storage.connector.api.storage.ScannedFileInfo;
 import uk.appsthatmatter.storage.connector.api.storage.StorageTier;
@@ -154,5 +157,96 @@ class LocalConnectorTest {
         var connector = new LocalConnector(root, AccessRole.READ_WRITE, ConnectorContext.standalone("local"), null,
                 path -> { throw new AssertionError("not checked"); });
         connector.checkConnectivity();
+    }
+
+    private ConnectionConfig config(String preset, Map<String, Object> options) {
+        return new ConnectionConfig(null, preset, root.toString(), null, options, AccessRole.READ_WRITE);
+    }
+
+    @Test
+    void appendsMountPresetsAndKeepsTheDefault() {
+        var descriptor = new LocalConnectorProvider().descriptor();
+        assertThat(descriptor.presets()).extracting(Preset::id).containsExactly("local", "nas", "nfs", "efs", "fsx-lustre",
+                "fsx-ontap", "lustre", "spectrum-scale", "beegfs", "cephfs", "glusterfs");
+        assertThat(descriptor.preset(null).id()).isEqualTo("local");
+        assertThat(descriptor.options().field(LocalConnectorProvider.FILESYSTEM).allowedValues())
+                .containsExactlyInAnyOrderElementsOf(LocalConnectorProvider.FILESYSTEM_TYPES.keySet());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"efs, nfs", "fsx-lustre, lustre", "fsx-ontap, nfs", "lustre, lustre", "spectrum-scale, gpfs",
+            "beegfs, beegfs", "cephfs, ceph", "glusterfs, glusterfs"})
+    void mountPresetsRefuseAnOrdinaryDirectory(String preset, String filesystem) throws IOException {
+        var provider = new LocalConnectorProvider();
+        try (var connector = Connectors.open(provider, config(preset, Map.of()), CredentialMaterial.none(),
+                ConnectorContext.standalone("local"))) {
+            assertThatThrownBy(connector::checkConnectivity).isInstanceOfSatisfying(StorageException.class, failure -> {
+                assertThat(failure.reason()).isEqualTo(StorageException.Reason.INVALID_CONFIGURATION);
+                assertThat(failure).hasMessageStartingWith("Expected a " + filesystem + " mount at the storage root but found ");
+            });
+            assertThatThrownBy(() -> connector.write("a.txt", new ByteArrayInputStream(new byte[]{1}), 1, StorageTier.HOT))
+                    .isInstanceOf(StorageException.class);
+        }
+        assertThat(root).isEmptyDirectory();
+    }
+
+    @Test
+    void looksThroughAutomountTriggers() {
+        String mounts = """
+                overlay / overlay rw 0 0
+                systemd-1 /mnt/my\\040data autofs rw,direct 0 0
+                fs:/x /mnt/my\\040data lustre rw 0 0
+                systemd-1 /mnt/idle autofs rw,direct 0 0
+                tmpfs /mnt/my tmpfs rw 0 0
+                """;
+        assertThat(LocalConnector.topmostType(Path.of("/mnt/my data/team"), mounts, "autofs")).isEqualTo("lustre");
+        assertThat(LocalConnector.topmostType(Path.of("/mnt/idle"), mounts, "autofs")).isEqualTo("autofs");
+    }
+
+    @Test
+    void keepsTheCheckWhenTheHostDropsABlankFilesystem() throws IOException {
+        var provider = new LocalConnectorProvider();
+        var config = Connectors.withPresetDefaults(provider.descriptor(), config("lustre", Map.of("filesystem", "")));
+        assertThat(config.options()).doesNotContainKey("filesystem");
+        try (var connector = provider.open(config, CredentialMaterial.none(), ConnectorContext.standalone("local"))) {
+            assertThatThrownBy(connector::testAccess).hasMessageStartingWith("Expected a lustre mount");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"lustre, lustre", "gpfs, gpfs", "beegfs, beegfs", "ceph, ceph", "ceph, fuse.ceph", "ceph, fuse.ceph-fuse",
+            "glusterfs, fuse.glusterfs", "glusterfs, GlusterFS"})
+    void filesystemChecksAcceptTheTypesOfKernelAndFuseClients(String filesystem, String type) throws IOException {
+        onFilesystem(filesystem, type).testAccess();
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"lustre, lustre_tgt", "ceph, fuse", "ceph, fuse.glusterfs", "glusterfs, fuse", "gpfs, ext4", "gpfs, null"},
+            nullValues = "null")
+    void filesystemChecksRefuseOtherTypes(String filesystem, String type) {
+        assertThatThrownBy(() -> onFilesystem(filesystem, type).listFiles(""))
+                .hasMessage("Expected a " + filesystem + " mount at the storage root but found " + type);
+    }
+
+    private LocalConnector onFilesystem(String filesystem, String type) {
+        return LocalConnector.onFilesystem(root, AccessRole.READ_WRITE, ConnectorContext.standalone("local"), filesystem,
+                LocalConnectorProvider.FILESYSTEM_TYPES.get(filesystem), path -> type);
+    }
+
+    @Test
+    void rejectsFilesystemsThatWouldTurnTheCheckOffOrCannotMatch() {
+        var provider = new LocalConnectorProvider();
+        assertThat(provider.validate(config("lustre", Map.of("filesystem", "beegfs")), CredentialMaterial.none())).isEmpty();
+        assertThat(provider.validate(config("lustre", Map.of("filesystem", "")), CredentialMaterial.none()))
+                .containsExactly("Choose a filesystem to check for, or leave the setting out");
+        assertThat(provider.validate(config("local", Map.of("filesystem", "")), CredentialMaterial.none())).isEmpty();
+        for (Object invalid : new Object[]{" ", "ext4", 1}) {
+            assertThat(provider.validate(config("lustre", Map.of("filesystem", invalid)), CredentialMaterial.none())).hasSize(1);
+        }
+        String both = "Check for either an NFS mount or another filesystem, not both";
+        assertThat(provider.validate(config("nfs", Map.of("filesystem", "lustre")), CredentialMaterial.none())).containsExactly(both);
+        assertThat(provider.validate(config("lustre", Map.of("verifyNfsMount", true)), CredentialMaterial.none())).containsExactly(both);
+        assertThatThrownBy(() -> provider.open(config("local", Map.of("filesystem", "ext4")), CredentialMaterial.none(),
+                ConnectorContext.standalone("local"))).isInstanceOf(StorageException.class);
     }
 }

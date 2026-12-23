@@ -31,9 +31,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
@@ -61,6 +64,7 @@ public class LocalConnector implements Connector {
     private final AccessRole access;
     private final System.Logger log;
     private final String requiredFilesystem;
+    private final Predicate<String> acceptedType;
     private final FilesystemType filesystemType;
     private volatile boolean filesystemVerified;
 
@@ -79,16 +83,41 @@ public class LocalConnector implements Connector {
      *                           example {@code nfs}, which matches {@code nfs} and {@code nfs4}
      */
     public LocalConnector(Path configuredRoot, AccessRole access, ConnectorContext context, String requiredFilesystem) {
-        this(configuredRoot, access, context, requiredFilesystem, path -> Files.getFileStore(path).type());
+        this(configuredRoot, access, context, requiredFilesystem, LocalConnector::mountedType);
     }
 
     LocalConnector(Path configuredRoot, AccessRole access, ConnectorContext context, String requiredFilesystem,
                    FilesystemType filesystemType) {
+        this(configuredRoot, access, context, requiredFilesystem,
+                requiredFilesystem == null ? null : type -> type.startsWith(requiredFilesystem), filesystemType);
+    }
+
+    private LocalConnector(Path configuredRoot, AccessRole access, ConnectorContext context, String requiredFilesystem,
+                           Predicate<String> acceptedType, FilesystemType filesystemType) {
         this.configuredRoot = configuredRoot;
         this.access = access;
         this.log = context.logger();
         this.requiredFilesystem = requiredFilesystem;
+        this.acceptedType = acceptedType;
         this.filesystemType = filesystemType;
+    }
+
+    /**
+     * A directory whose root must be on a filesystem of one of the given types. Unlike the constructor's prefix, a
+     * type must match in full, so a filesystem can have several names, such as {@code ceph} for the kernel client and
+     * {@code fuse.ceph-fuse} for the FUSE one.
+     *
+     * @param filesystem the name of the filesystem in messages
+     * @param types      the accepted types in lower case, as {@code /proc/mounts} reports them
+     */
+    public static LocalConnector onFilesystem(Path configuredRoot, AccessRole access, ConnectorContext context,
+                                              String filesystem, Set<String> types) {
+        return onFilesystem(configuredRoot, access, context, filesystem, types, LocalConnector::mountedType);
+    }
+
+    static LocalConnector onFilesystem(Path configuredRoot, AccessRole access, ConnectorContext context,
+                                       String filesystem, Set<String> types, FilesystemType filesystemType) {
+        return new LocalConnector(configuredRoot, access, context, filesystem, Set.copyOf(types)::contains, filesystemType);
     }
 
     /**
@@ -98,12 +127,41 @@ public class LocalConnector implements Connector {
     private void verifyFilesystem(Path root, boolean always) throws IOException {
         if (requiredFilesystem == null || (filesystemVerified && !always)) return;
         String type = filesystemType.of(root);
-        if (type == null || !type.toLowerCase(java.util.Locale.ROOT).startsWith(requiredFilesystem)) {
+        if (type == null || !acceptedType.test(type.toLowerCase(Locale.ROOT))) {
             filesystemVerified = false;
             throw new StorageException(StorageException.Reason.INVALID_CONFIGURATION,
                     "Expected a " + requiredFilesystem + " mount at the storage root but found " + type);
         }
         filesystemVerified = true;
+    }
+
+    /**
+     * The type of the filesystem mounted at a path. With systemd or autofs automounting, Linux lists the
+     * {@code autofs} trigger and then the real filesystem at the same directory, and Java reports the first of them.
+     */
+    private static String mountedType(Path path) throws IOException {
+        String type = Files.getFileStore(path).type();
+        if (!"autofs".equals(type)) return type;
+        checkReadable(path); // Opening the directory mounts the filesystem.
+        return topmostType(path, new String(Files.readAllBytes(Path.of("/proc/mounts")), StandardCharsets.UTF_8), type);
+    }
+
+    /** The type of the last entry in {@code /proc/mounts} for the mount point holding {@code path}. */
+    static String topmostType(Path path, String mounts, String fallback) {
+        String type = fallback;
+        Path mountPoint = null;
+        for (String line : mounts.split("\n")) {
+            String[] fields = line.split(" ");
+            if (fields.length < 3) continue;
+            // The kernel writes these characters in mount points as octal escapes.
+            Path directory = Path.of(fields[1].replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n")
+                    .replace("\\043", "#").replace("\\134", "\\"));
+            if (path.startsWith(directory) && (mountPoint == null || directory.startsWith(mountPoint))) {
+                mountPoint = directory;
+                type = fields[2];
+            }
+        }
+        return type;
     }
 
     /** The real path of the root directory, after resolving links. */
