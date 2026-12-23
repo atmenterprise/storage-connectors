@@ -53,10 +53,10 @@ connectors meet the same contract.
 | Storage mounted on the host, such as `local` and `smb` | In every build, against temporary directories |
 | Services that a fake or an embedded server can stand in for | In every build, against that fake or server |
 | `sharepoint`, `google-drive`, `databricks`, `hdfs` | In every build, against in-memory fakes of each service's REST API |
-| `s3`, `gcs`, `azure-blob` | Only when a service is configured; otherwise they are **skipped** |
+| `s3`, `gcs`, `azure-blob`, `smb-client` | Only when a service is configured; otherwise they are **skipped** |
 
-So a passing `mvn verify` does not mean the S3, GCS and Azure conformance tests ran. If you change one of those
-connectors, start its emulator and run them.
+So a passing `mvn verify` does not mean the S3, GCS, Azure and SMB client conformance tests ran. If you change one of
+those connectors, start its emulator or server and run them.
 
 ### S3, with LocalStack
 
@@ -94,7 +94,20 @@ AZURE_TEST_KEY='Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K
 mvn verify -pl connectors/azure-blob -am
 ```
 
-Give an emulator a few seconds to start before creating its bucket. Stop them with `docker stop s3 gcs azurite`.
+### SMB, with Samba
+
+The password is for this throwaway container only, not a secret.
+
+```bash
+docker run -d --rm --name samba -p 127.0.0.1:1445:445 -e NAME=tck -e USER=tck -e PASS=tck-password \
+  dockurr/samba:4.23.10
+
+SMB_TEST_ENDPOINT=smb://127.0.0.1:1445 SMB_TEST_SHARE=tck SMB_TEST_USER=tck SMB_TEST_PASSWORD=tck-password \
+mvn verify -pl connectors/smb-client -am
+```
+
+Give an emulator a few seconds to start before creating its bucket or running the tests. Stop them with
+`docker stop s3 gcs azurite samba`.
 
 ### Real services
 
@@ -103,8 +116,8 @@ ADLS Gen2 has no emulator here, so its tests need a real account; see
 against real services with the variables in each [connector guide](docs/connectors). Use a disposable location: the
 tests write and delete files.
 
-CI (`.github/workflows/ci.yml`) builds every pull request with LocalStack, fake-gcs-server and Azurite, and verifies
-every bundle.
+CI (`.github/workflows/ci.yml`) builds every pull request with LocalStack, fake-gcs-server, Azurite and Samba, and
+verifies every bundle.
 
 ## Writing a connector
 

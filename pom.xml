@@ -61,6 +61,7 @@
         <module>connectors/webdav</module>
         <module>connectors/s3</module>
         <module>connectors/gcs</module>
+        <module>connectors/smb-client</module>
         <module>connectors/azure-blob</module>
         <module>connectors/dropbox</module>
         <module>connectors/sharepoint</module>
@@ -83,6 +84,7 @@
         <azure-sdk.version>1.3.10</azure-sdk.version>
         <jackson.version>2.19.2</jackson.version>
         <junit.version>5.12.2</junit.version>
+        <smbj.version>0.15.0</smbj.version>
         <assertj.version>3.27.4</assertj.version>
         <maven-plugin-api.version>3.9.9</maven-plugin-api.version>
         <maven-plugin-tools.version>3.15.1</maven-plugin-tools.version>
@@ -140,6 +142,11 @@
                 <groupId>org.assertj</groupId>
                 <artifactId>assertj-core</artifactId>
                 <version>${assertj.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.hierynomus</groupId>
+                <artifactId>smbj</artifactId>
+                <version>${smbj.version}</version>
             </dependency>
             <dependency>
                 <groupId>uk.appsthatmatter</groupId>

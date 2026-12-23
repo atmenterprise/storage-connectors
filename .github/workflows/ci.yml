@@ -37,6 +37,16 @@ jobs:
             -scheme http -port 4443 -public-host 127.0.0.1:4443
           docker run -d --name azurite -p 10000:10000 --entrypoint azurite-blob \
             mcr.microsoft.com/azure-storage/azurite:3.35.0 --blobHost 0.0.0.0 --skipApiVersionCheck
+      # The password is for this throwaway container only; it is not a secret.
+      - name: Start Samba
+        run: |
+          docker run -d --name samba -p 127.0.0.1:1445:445 -e NAME=tck -e USER=tck -e PASS=tck-password \
+            dockurr/samba:4.23.10
+          for i in $(seq 1 30); do
+            docker exec samba smbclient -U tck%tck-password -c ls //127.0.0.1/tck >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec samba smbclient -U tck%tck-password -c ls //127.0.0.1/tck
       - name: Create the conformance buckets
         run: |
           for i in $(seq 1 30); do
@@ -60,6 +70,11 @@ jobs:
           AZURE_TEST_CONTAINER: tck-container
           AZURE_TEST_ACCOUNT: devstoreaccount1
           AZURE_TEST_KEY: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
+          # The Samba container started above; not a secret.
+          SMB_TEST_ENDPOINT: smb://127.0.0.1:1445
+          SMB_TEST_SHARE: tck
+          SMB_TEST_USER: tck
+          SMB_TEST_PASSWORD: tck-password
         run: mvn -B -ntp verify
       - name: Verify bundles
         run: |
