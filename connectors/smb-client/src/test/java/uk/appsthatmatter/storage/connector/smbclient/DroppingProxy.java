@@ -23,6 +23,7 @@ final class DroppingProxy implements AutoCloseable {
     private volatile boolean stalled;
     private volatile boolean blocked;
     private volatile long delayOnce;
+    private volatile long latency;
     private final ByteArrayOutputStream sent = new ByteArrayOutputStream();
 
     DroppingProxy(String endpoint) throws IOException {
@@ -67,6 +68,9 @@ final class DroppingProxy implements AutoCloseable {
     /** Holds the next answer back for this long, as a slow server would. */
     void delayOnce(long millis) { delayOnce = millis; }
 
+    /** Holds every answer back for this long, as a distant server would. */
+    void latency(long millis) { latency = millis; }
+
     void dropConnections() {
         for (Socket socket : sockets) {
             try {
@@ -100,6 +104,7 @@ final class DroppingProxy implements AutoCloseable {
                     delayOnce = 0;
                     sleep(millis);
                 }
+                if (!fromClient && latency > 0) sleep(latency);
                 to.getOutputStream().write(buffer, 0, count);
             }
         } catch (IOException closed) {
