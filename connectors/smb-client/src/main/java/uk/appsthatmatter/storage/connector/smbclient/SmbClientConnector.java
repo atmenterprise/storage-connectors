@@ -71,8 +71,9 @@ final class SmbClientConnector implements Connector {
 
     // ---- Requests
 
-    private static File openFile(Link link, String remote, Set<AccessMask> access, SMB2CreateDisposition disposition) {
-        return link.share().openFile(remote, access, null, SMB2ShareAccess.ALL, disposition, null);
+    private static File openFile(Link link, String remote, Set<AccessMask> access, SMB2CreateDisposition disposition)
+            throws IOException {
+        return SmbLinks.finish(() -> link.share().openFile(remote, access, null, SMB2ShareAccess.ALL, disposition, null));
     }
 
     private Optional<ScannedFileInfo> status(String relative) throws IOException {
@@ -86,7 +87,7 @@ final class SmbClientConnector implements Connector {
     private Optional<Information> information(String relative) throws IOException {
         String remote = remote(relative);
         try {
-            return Optional.of(links.call("stat", link -> {
+            return Optional.of(links.call("stat", link -> SmbLinks.finish(() -> {
                 FileAllInformation all;
                 // The entry itself, should it be a link.
                 try (var entry = link.share().open(remote, EnumSet.of(AccessMask.FILE_READ_ATTRIBUTES), null,
@@ -100,7 +101,7 @@ final class SmbClientConnector implements Connector {
                         reparse && !remote.isEmpty() ? reparseTag(link, remote) : 0,
                         all.getStandardInformation().getEndOfFile(), basic.getCreationTime(), basic.getLastWriteTime(),
                         basic.getLastAccessTime());
-            }));
+            })));
         } catch (StorageException failure) {
             // A path below a file does not exist either.
             if (SmbErrors.isMissing(failure) || SmbErrors.isNotADirectory(failure)) return Optional.empty();
@@ -163,9 +164,9 @@ final class SmbClientConnector implements Connector {
         Listing listing;
         try {
             listing = links.call("list", link -> {
-                Directory folder = link.share().openDirectory(remote(relative),
+                Directory folder = SmbLinks.finish(() -> link.share().openDirectory(remote(relative),
                         EnumSet.of(AccessMask.FILE_LIST_DIRECTORY, AccessMask.FILE_READ_ATTRIBUTES), null,
-                        SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null);
+                        SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null));
                 try {
                     return new Listing(link, folder, folder.iterator());
                 } catch (RuntimeException failure) {
@@ -352,10 +353,10 @@ final class SmbClientConnector implements Connector {
                     upload(staging, staged);
                 } catch (StorageException failure) {
                     if (!SmbErrors.isMissingParent(failure)) throw failure;
-                    links.call("write", link -> {
+                    links.call("write", link -> SmbLinks.finish(() -> {
                         createFolders(link, folder);
                         return null;
-                    });
+                    }));
                     upload(staging, staged);
                 }
                 rename(staging, remote(relative));
@@ -388,7 +389,7 @@ final class SmbClientConnector implements Connector {
                 closeAfter(failure, file);
                 throw failure;
             }
-            file.close();
+            SmbLinks.uninterrupted(file::close);
             return null;
         });
     }
@@ -419,7 +420,7 @@ final class SmbClientConnector implements Connector {
     /** Moves the staged file over the target in one step on the server. */
     private void rename(String staging, String destination) throws IOException {
         var sent = new boolean[1];
-        links.call("write", link -> {
+        links.call("write", link -> SmbLinks.finish(() -> {
             File file;
             try {
                 file = openFile(link, staging, EnumSet.of(AccessMask.DELETE, AccessMask.FILE_READ_ATTRIBUTES),
@@ -434,7 +435,7 @@ final class SmbClientConnector implements Connector {
                 file.rename(destination, true);
             }
             return null;
-        });
+        }));
     }
 
     @Override
@@ -450,10 +451,10 @@ final class SmbClientConnector implements Connector {
 
     private void remove(String remote) throws IOException {
         try {
-            links.call("delete", link -> {
+            links.call("delete", link -> SmbLinks.finish(() -> {
                 link.share().rm(remote);
                 return null;
-            });
+            }));
         } catch (StorageException failure) {
             if (!SmbErrors.isMissing(failure)) throw failure;
         }

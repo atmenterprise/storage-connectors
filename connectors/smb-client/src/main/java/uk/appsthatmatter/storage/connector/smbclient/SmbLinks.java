@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -233,13 +234,43 @@ final class SmbLinks implements AutoCloseable {
         void run() throws IOException;
     }
 
-    /** Runs a cleanup even if the thread was interrupted, as smbj sends nothing for such a thread. */
+    @FunctionalInterface
+    interface Request<T> {
+        T run() throws IOException;
+    }
+
+    /** Runs a cleanup to its end, as {@link #finish} does. */
     static void uninterrupted(Cleanup cleanup) throws IOException {
-        boolean interrupted = Thread.interrupted();
-        try {
+        finish(() -> {
             cleanup.run();
-        } finally {
-            if (interrupted) Thread.currentThread().interrupt();
+            return null;
+        });
+    }
+
+    /**
+     * Runs short requests to their end even if this thread is or gets interrupted, which it still is afterwards. smbj
+     * sends nothing for an interrupted thread and stops waiting for answers. A handle that the server has just opened
+     * would then stay open as long as the connection, and keep its file from being deleted.
+     */
+    static <T> T finish(Request<T> request) throws IOException {
+        var result = new CompletableFuture<T>();
+        // Nobody else knows this thread, so nobody can interrupt it. Joining it ignores interrupts.
+        Thread.ofVirtual().name("smb-client request").start(() -> {
+            try {
+                result.complete(request.run());
+            } catch (Throwable failure) {
+                result.completeExceptionally(failure);
+            }
+        });
+        try {
+            return result.join();
+        } catch (CompletionException failed) {
+            switch (failed.getCause()) {
+                case IOException failure -> throw failure;
+                case RuntimeException failure -> throw failure;
+                case Error failure -> throw failure;
+                case null, default -> throw failed;
+            }
         }
     }
 

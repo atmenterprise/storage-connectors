@@ -254,6 +254,28 @@ class SmbClientServerTest {
         assertThat(read(connector, "keep.txt")).isEqualTo("x");
     }
 
+    /** Interrupts a small upload while it waits for each of the server's answers in turn. */
+    @Test
+    void removesTheStagingFileWhicheverAnswerACancelledUploadWaitsFor() throws Exception {
+        var connector = open();
+        write(connector, "keep.txt", "x");
+        proxy.latency(60);
+        for (int delay = 30; delay <= 750; delay += 60) {
+            var thread = Thread.ofPlatform().start(() -> {
+                try {
+                    write(connector, "small.bin", "small");
+                } catch (IOException cancelled) {
+                    // Expected.
+                }
+            });
+            Thread.sleep(delay);
+            thread.interrupt();
+            thread.join();
+            assertThat(SmbTestServer.names(location)).as("interrupted after %d ms", delay)
+                    .allMatch(name -> List.of("keep.txt", "small.bin").contains(name));
+        }
+    }
+
     @Test
     void refusesToReadFilesThatChangedSize() throws IOException {
         var connector = open();
