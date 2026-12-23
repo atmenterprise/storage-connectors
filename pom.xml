@@ -57,6 +57,7 @@
         <module>storage-connector-bundle-maven-plugin</module>
         <module>storage-connector-rest</module>
         <module>connectors/local</module>
+        <module>connectors/sftp</module>
         <module>connectors/smb</module>
         <module>connectors/s3</module>
         <module>connectors/gcs</module>
@@ -74,6 +75,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <aws-sdk.version>2.32.16</aws-sdk.version>
+        <mina-sshd.version>2.21.0</mina-sshd.version>
+        <!-- The version MINA SSHD is built and tested with. -->
+        <mina-sshd-bouncycastle.version>1.87</mina-sshd-bouncycastle.version>
         <google-cloud-libraries.version>26.95.0</google-cloud-libraries.version>
         <azure-sdk.version>1.3.10</azure-sdk.version>
         <jackson.version>2.19.2</jackson.version>
@@ -118,6 +122,23 @@
                 <version>${azure-sdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.sshd</groupId>
+                <artifactId>sshd-sftp</artifactId>
+                <version>${mina-sshd.version}</version>
+                <exclusions>
+                    <!-- It would replace Commons Logging on an application's class path, and nothing here uses it. -->
+                    <exclusion>
+                        <groupId>org.slf4j</groupId>
+                        <artifactId>jcl-over-slf4j</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcpkix-jdk18on</artifactId>
+                <version>${mina-sshd-bouncycastle.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.junit</groupId>
