@@ -39,18 +39,27 @@ storage is behind them.
 
 | Connector | Storage | Presets | Archive role | Notes |
 | --- | --- | --- | --- | --- |
-| [`local`](docs/connectors/local.md) | Local directories, NAS and NFS mounts | `local`, `nas`, `nfs` | Source | Symbolic-link stubs, capacity |
-| [`smb`](docs/connectors/smb.md) | SMB shares mounted on the host, or UNC paths on Windows | `smb` | Source | Same behaviour as `local` |
+| [`local`](docs/connectors/local.md) | Local directories, NAS and NFS mounts, and mounted parallel file systems | `local`, `nas`, `nfs`, `efs`, `fsx-lustre`, `fsx-ontap`, `lustre`, `spectrum-scale`, `beegfs`, `cephfs`, `glusterfs` | Source | Symbolic-link stubs, capacity; checks that the expected file system is mounted |
+| [`smb`](docs/connectors/smb.md) | SMB shares mounted on the host, or UNC paths on Windows | `smb`, `fsx-windows`, `fsx-ontap` | Source | Same behaviour as `local`, without its mount checks |
+| [`smb-client`](docs/connectors/smb-client.md) | SMB 2 and 3 shares, without mounting them | `smb-client` | Source and target | Signed, and encrypted where the server offers it; capacity |
+| [`sftp`](docs/connectors/sftp.md) | SFTP servers, over SSH | `sftp` | Source and target | Symbolic-link stubs; pinned host key |
+| [`ftp`](docs/connectors/ftp.md) | FTP servers, over TLS or unencrypted | `ftps`, `ftps-implicit`, `ftp` | Source and target | Certificate checks; plain FTP is unencrypted |
+| [`webdav`](docs/connectors/webdav.md) | WebDAV servers, such as Apache, Nextcloud and ownCloud | `webdav`, `nextcloud`, `owncloud` | Source and target | Basic authentication over HTTPS |
 | [`s3`](docs/connectors/s3.md) | Amazon S3 and S3-compatible stores | `aws`, `minio`, `rustfs`, `scality`, `gcs`, `cloudflare-r2`, `backblaze-b2`, `wasabi`, `digitalocean-spaces`, `oracle`, `ibm-cos`, `ceph`, `storagegrid`, `dell-ecs`, `hitachi-hcp`, `cloudian`, `huawei-obs`, `alibaba-oss`, `tencent-cos`, `custom` | Target | Cold tiers with Glacier restore; per-store storage classes |
 | [`gcs`](docs/connectors/gcs.md) | Google Cloud Storage | `gcs` | Target | Resumable, CRC32C-checked uploads |
 | [`azure-blob`](docs/connectors/azure-blob.md) | Azure Blob Storage and ADLS Gen2 | `blob`, `adls-gen2` | Target | Parallel block uploads, Archive-tier rehydration |
 | [`sharepoint`](docs/connectors/sharepoint.md) | SharePoint Online and OneDrive for Business | `sharepoint`, `onedrive` | Source and target | Microsoft Graph, QuickXorHash-checked uploads, capacity |
 | [`google-drive`](docs/connectors/google-drive.md) | Google Drive folders and shared drives | `my-drive`, `shared-drive` | Source and target | Resumable, MD5-checked uploads |
+| [`dropbox`](docs/connectors/dropbox.md) | Dropbox accounts and team folders | `personal`, `business` | Source and target | Upload sessions, content-hash-checked |
+| [`box`](docs/connectors/box.md) | Box folders | `box` | Source and target | Chunked, SHA-1-checked uploads |
+| [`egnyte`](docs/connectors/egnyte.md) | Egnyte domains | `egnyte` | Source and target | Chunked, SHA-512-checked uploads; low API rate limits |
 | [`databricks`](docs/connectors/databricks.md) | Unity Catalog volumes and DBFS | `volume`, `dbfs` | Source and target | Token or OAuth service principal |
-| [`hdfs`](docs/connectors/hdfs.md) | HDFS through WebHDFS, HttpFS or Knox | `webhdfs`, `httpfs`, `knox` | Source and target | Kerberos (SPNEGO) |
+| [`hdfs`](docs/connectors/hdfs.md) | HDFS through WebHDFS, HttpFS or Knox, and HPE Ezmeral | `webhdfs`, `httpfs`, `knox`, `ezmeral` | Source and target | Kerberos (SPNEGO) |
+| [`ltfs`](docs/connectors/ltfs.md) | Tape, mounted with LTFS | `ltfs` | Target | Replaces files without copying them; capacity |
 
 Files are archived from a *source* and to a *target*, and recalled the other way. Each guide covers its connector's
-location, options, credentials, permissions and limits. See also
+location, options, credentials, permissions and limits. Connectors and presets added after release 0.1.2 come with the
+next release; the [catalog](https://atmenterprise.github.io/storage-connectors/) lists what each version offers. See also
 [Migrating Koonj's built-in connectors](docs/connectors/koonj-migration.md).
 
 ## Quick start
@@ -134,7 +143,8 @@ Koonj installs bundles from the signed catalog index; [catalog/README.md](catalo
   Azure blob's MD5. Hosts keep their own checksum as the source of truth and compare with
   `Checksums.mismatches`. `StagedData` helps connectors stage uploads and compute checksums on the way.
 - **`ScannedFileInfo.lastAccessedAt`** (API 1.2) is when a file was last read. It is `null` where listings do not
-  report it: only `local`, `smb` and `hdfs` set it. Reading a file can change it, so it never means the content changed.
+  report it: only `local`, `smb`, `hdfs`, `sftp`, `smb-client` and `ltfs` set it. Reading a file can change it, so it
+  never means the content changed.
 - **`CredentialMaterial`** carries already-resolved credentials. Connectors never see wrapping keys, KMS or secret
   stores, and read secrets through `Secrets.current()` each time they need them, so hosts can rotate them.
 - **`ConnectorContext`** gives connectors a logger, metrics, their own settings (for example S3
@@ -177,7 +187,7 @@ since release 0.1.2. A host runs connectors built against the same major version
 | `….bundle.tool` | `BundleTool` (the CLI) |
 | `….bundle.maven` | The Maven plugin's `BundleMojo` |
 | `uk.appsthatmatter.storage.connector.rest` | `RestClient` and helpers for REST connectors (bundled, not shared) |
-| `uk.appsthatmatter.storage.connector.<name>` | One package per connector: `local`, `smb`, `s3`, `gcs`, `azure`, `sharepoint`, `gdrive`, `databricks`, `hdfs` |
+| `uk.appsthatmatter.storage.connector.<name>` | One package per connector: `local`, `smb`, `s3`, `gcs`, `azure`, `sharepoint`, `gdrive`, `databricks`, `hdfs`, `sftp`, `ftp`, `webdav`, `smbclient`, `dropbox`, `box`, `egnyte`, `ltfs` |
 
 Everything under `…connector.api` is shared with connectors by the host's class loader; everything else inside a
 bundle is private to that connector.
@@ -221,7 +231,7 @@ cd storage-connectors
 mvn verify              # add -Dui.skip to build without Node.js
 ```
 
-The S3, GCS and Azure conformance tests are skipped unless a service is configured.
+The S3, GCS, Azure and SMB client conformance tests are skipped unless a service is configured.
 [CONTRIBUTING.md](CONTRIBUTING.md#testing) shows how to run them against local emulators.
 
 ## Contributing and support
