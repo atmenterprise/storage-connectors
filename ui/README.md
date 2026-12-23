@@ -17,12 +17,13 @@ lists every store in groups, each with its icon. The left panel lists the groups
 that of the store on screen; its search lists matching stores from every group.
 
 - `src/catalog/stores.ts` derives the stores from the catalog and places them in groups: cloud object storage,
-  self-hosted object storage, file shares and disks, documents and collaboration, and data platforms. A preset that
-  is not listed there goes to a group by its connector, or by its connector's kind, so a new preset still appears.
-  Place a new connector or preset in its group there.
+  self-hosted object storage, file shares and disks, network protocols, documents and collaboration, big data and HPC,
+  and tape and offline archive. A group without stores is hidden. A preset that is not listed there goes to a
+  group by its connector, or by its connector's kind, so a new preset still appears. Place a new connector or preset
+  in its group there.
 - `src/shared/ui/connectorBrands.ts` holds the brand marks, from Simple Icons, keyed by `connector/preset` or by
   connector. Stores without one show the lucide icon their connector's descriptor gives the preset. Leave out marks
-  that are wordmarks, which cannot be read at icon size.
+  that are wordmarks, which cannot be read at icon size, and marks too dark for the dark theme.
 
 ## Pages
 
@@ -41,10 +42,12 @@ or a signed bundle loaded at runtime) and checking a download's SHA-256 and sign
 
 ## What's new
 
-`src/catalog/news.ts` lists presets worth announcing, such as the S3-compatible stores the `s3` connector gained. The
-home page shows an announcement only once a published version carries one of its presets, and names that version, so
-it never announces a release that has not happened. It links to each new store, and the home page marks a store "New"
-while only the connector's newest version offers it. Add an entry there when a connector gains presets.
+`src/catalog/news.ts` lists what is worth announcing: new connectors (`newConnector`), and presets a connector gained,
+such as the S3-compatible stores of the `s3` connector. The home page shows an announcement only once a published
+version carries one of its presets, and names that version, so it never announces a release that has not happened. It
+links to each new store, and the home page marks a store "New" while only the connector's newest version offers it.
+Several announcements from one release share one compact notice, and those from earlier releases are folded away below
+it. Add an entry there with a new connector, or when a connector gains presets.
 
 ## Brand
 

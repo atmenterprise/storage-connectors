@@ -39,10 +39,14 @@ export const storeGroups: StoreGroup[] = [
     description: 'S3-compatible object stores you run in your own data centre.' },
   { id: 'files', title: 'File shares and disks', label: 'Files and disks', icon: 'hard-drive',
     description: 'Local directories and network shares mounted on the host.' },
+  { id: 'network', title: 'Network protocols', label: 'Network protocols', icon: 'network',
+    description: 'File servers reached directly over SFTP, FTP, WebDAV or SMB, without mounting them.' },
   { id: 'documents', title: 'Documents and collaboration', label: 'Documents', icon: 'users',
     description: 'Document libraries and drives that people share and edit.' },
-  { id: 'data', title: 'Data platforms', label: 'Data platforms', icon: 'database',
-    description: 'Lakehouse volumes and Hadoop file systems.' },
+  { id: 'data', title: 'Big data and HPC', label: 'Big data and HPC', icon: 'database',
+    description: 'Lakehouse volumes, Hadoop, and parallel and clustered file systems.' },
+  { id: 'tape', title: 'Tape and offline archive', label: 'Tape and archive', icon: 'package',
+    description: 'Tape volumes for long-term copies.' },
   { id: 'other', title: 'Other storage', label: 'Other', icon: 'layers',
     description: 'Stores that fit no other group.' },
 ]
@@ -57,8 +61,13 @@ const placement: Record<string, string> = {
   's3/alibaba-oss': 'cloud', 's3/tencent-cos': 'cloud', 'gcs': 'cloud', 'azure-blob': 'cloud',
   's3': 'self-hosted',
   'local': 'files', 'smb': 'files',
-  'sharepoint': 'documents', 'google-drive': 'documents',
+  // Its own key: unlike smb, it connects to the server instead of using a mounted share.
+  'smb-client': 'network', 'sftp': 'network', 'webdav': 'network', 'ftp': 'network',
+  'sharepoint': 'documents', 'google-drive': 'documents', 'dropbox': 'documents', 'box': 'documents', 'egnyte': 'documents',
   'databricks': 'data', 'hdfs': 'data',
+  'local/lustre': 'data', 'local/spectrum-scale': 'data', 'local/beegfs': 'data', 'local/cephfs': 'data',
+  'local/glusterfs': 'data',
+  'ltfs': 'tape',
 }
 const byKind: Record<string, string> = { OBJECT: 'cloud', MOUNTED: 'files' }
 

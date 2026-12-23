@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { compareVersions } from './catalog'
 import { groupStores, matchesStore, type Store } from './stores'
-import { docsUrl, publishedNews, type PublishedNews } from './news'
+import { docsUrl, newsByRelease, publishedNews, type PublishedNews } from './news'
 import type { useCatalog } from './useCatalog'
 import { routes } from '../app/router'
 import { EmptyState, PageColumn } from '../shared/ui/layout'
@@ -23,7 +23,8 @@ export function CatalogPage({ catalog, stores }: { catalog: ReturnType<typeof us
   const groups = groupStores(shown)
   const connectors = new Set(stores.map(store => store.connector.id))
   const latest = stores.map(store => store.connector.versions[0]?.version).filter(Boolean).sort(compareVersions).at(-1)
-  const news = publishedNews([...new Map(stores.map(store => [store.connector.id, store.connector])).values()])
+  const [newest, ...earlier] = newsByRelease(
+    publishedNews([...new Map(stores.map(store => [store.connector.id, store.connector])).values()]))
 
   return <>
     <section className="relative overflow-hidden bg-rail px-4 pt-12 pb-14 text-rail-foreground sm:pt-16 sm:pb-16">
@@ -62,7 +63,15 @@ export function CatalogPage({ catalog, stores }: { catalog: ReturnType<typeof us
       </ol>
 
       <div className="mt-10 grid gap-10">
-        {!search && news.map(item => <NewsNotice key={item.news.id} item={item} stores={stores} />)}
+        {!search && newest && <div className="grid gap-3">
+          <ReleaseNotice {...newest} stores={stores} />
+          {earlier.length > 0 && <details>
+            <summary className="w-fit cursor-pointer rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60">
+              Earlier announcements</summary>
+            <div className="mt-3 grid gap-3">{earlier.map(release =>
+              <ReleaseNotice key={release.version} {...release} stores={stores} />)}</div>
+          </details>}
+        </div>}
 
         {catalog.isPending ? <EmptyState icon="layers" title="Loading the catalog…" />
           : catalog.error ? <EmptyState icon="warning" title="Could not load the catalog">
@@ -107,10 +116,34 @@ function StoreCard({ store }: { store: Store }) {
   </a>
 }
 
-/** Announces presets a connector gained, from the version that first published them, linking to each new store. */
+/** The announcements of one release: a notice for a single one, one compact notice for several. */
+function ReleaseNotice({ version, items, stores }: { version: string; items: PublishedNews[]; stores: Store[] }) {
+  if (items.length === 1) return <NewsNotice item={items[0]} stores={stores} />
+  const id = `news-${version}`
+  const kinds = [
+    { title: 'New connectors', items: items.filter(item => item.news.newConnector) },
+    { title: 'More stores on existing connectors', items: items.filter(item => !item.news.newConnector) },
+  ].filter(kind => kind.items.length > 0)
+  return <section aria-labelledby={id} className="rounded-xl border border-brand/50 bg-brand/10 px-5 py-4">
+    <div className="flex items-center gap-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground"><Icon name="sparkles" /></span>
+      <h2 id={id} className="font-semibold tracking-tight">New in {version}</h2>
+    </div>
+    <div className="mt-3 grid gap-4 sm:pl-12">{kinds.map(({ title, items }) => <div key={title}>
+      <h3 className="text-sm font-medium">{title}</h3>
+      <AnnouncedStores items={items} stores={stores} label={title} className="mt-2" />
+      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-muted-foreground">Guides:{items.map(({ news, group }) =>
+        <a key={news.id} href={docsUrl(news)} target="_blank" rel="noopener noreferrer"
+          className="rounded-sm underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60">
+          {group.displayName}</a>)}</p>
+    </div>)}</div>
+  </section>
+}
+
+/** Announces a new connector or presets one gained, from the version that first published them, linking to each store. */
 function NewsNotice({ item, stores }: { item: PublishedNews; stores: Store[] }) {
   const { news, group, since, names } = item
-  const announced = stores.filter(store => store.connector.id === group.id && store.preset && news.presets.includes(store.preset))
+  const count = `${names.length === 1 ? 'a preset' : 'presets'} for ${names.length}`
   return <section aria-labelledby={`news-${news.id}`} className="rounded-xl border border-brand/50 bg-brand/10 px-5 py-4">
     <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground"><Icon name="sparkles" /></span>
@@ -118,16 +151,28 @@ function NewsNotice({ item, stores }: { item: PublishedNews; stores: Store[] }) 
         <h2 id={`news-${news.id}`} className="flex flex-wrap items-center gap-2 font-semibold tracking-tight">
           {news.title} <Badge variant="outline">New in {group.displayName} {since}</Badge></h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          The <code>{group.id}</code> connector has presets for {names.length} more {names.length === 1 ? 'store' : 'stores'}
-          {announced.length === 0 && <>: {names.join(', ')}</>}. Each preset sets the store's defaults, storage classes and restores.</p>
+          {news.newConnector
+            ? <>The <code>{group.id}</code> connector is new{names.length > 1 && <>, with {count} stores</>}.</>
+            : <>The <code>{group.id}</code> connector has {count} more {names.length === 1 ? 'store' : 'stores'}.</>}
+          {' '}{news.detail ?? (names.length > 1 && "Each preset sets the store's defaults.")}</p>
       </div>
       <a className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }))} href={docsUrl(news)} target="_blank"
         rel="noopener noreferrer"><Icon name="external" size={14} />Read the guide</a>
     </div>
-    {announced.length > 0 && <ul className="mt-3 flex flex-wrap gap-2 sm:pl-13" aria-label="New stores">{announced.map(store => <li key={store.key}>
-      <a href={routes.store(store.connector.id, store.preset)}
-        className="inline-flex h-8 items-center gap-2 rounded-full border bg-background px-3 text-[13px] font-medium shadow-xs hover:bg-accent">
-        <StoreIcon connectorId={store.connector.id} preset={store.preset} icon={store.icon} size={14} />{store.name}</a>
-    </li>)}</ul>}
+    <AnnouncedStores items={[item]} stores={stores} label="New stores" className="mt-3 sm:pl-13" />
   </section>
+}
+
+/** Links to the stores of some announcements. */
+function AnnouncedStores({ items, stores, label, className }: {
+  items: PublishedNews[]; stores: Store[]; label: string; className?: string
+}) {
+  const announced = items.flatMap(({ news, group }) =>
+    stores.filter(store => store.connector.id === group.id && store.preset && news.presets.includes(store.preset)))
+  return <ul className={cn('flex flex-wrap gap-2', className)} aria-label={label}>{announced.map(store => <li key={store.key}>
+    <a href={routes.store(store.connector.id, store.preset)}
+      className="inline-flex h-8 items-center gap-2 rounded-full border bg-background px-3 text-[13px] font-medium shadow-xs hover:bg-accent">
+      <StoreIcon connectorId={store.connector.id} preset={store.preset} icon={store.icon}
+        kind={store.connector.descriptor.capabilities?.kind} size={14} />{store.name}</a>
+  </li>)}</ul>
 }

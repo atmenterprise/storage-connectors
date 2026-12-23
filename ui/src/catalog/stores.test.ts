@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { groupConnectors, type CatalogDTO } from './catalog'
-import { catalog, catalogWithStores } from './catalog.fixture'
+import { catalog, catalogWithFileStores, catalogWithStores } from './catalog.fixture'
 import { findStore, groupStores, matchesStore, storesOf, targetOf } from './stores'
 
 const url = 'https://owner.github.io/repo/catalog.json'
@@ -28,14 +28,30 @@ describe('stores', () => {
     ])
   })
 
+  it('places file servers, parallel file systems, SaaS drives and tape', () => {
+    const groups = groupStores(stores(catalogWithFileStores))
+    expect(groups.map(({ group }) => group.title)).toEqual(['File shares and disks', 'Network protocols',
+      'Documents and collaboration', 'Big data and HPC', 'Tape and offline archive'])
+    expect(Object.fromEntries(groups.map(({ group, stores }) => [group.id, stores.map(store => store.key).sort()]))).toEqual({
+      files: ['local/efs', 'local/fsx-lustre', 'local/fsx-ontap', 'local/local', 'local/nas', 'local/nfs', 'smb/fsx-ontap',
+        'smb/fsx-windows', 'smb/smb'],
+      network: ['ftp/ftp', 'ftp/ftps', 'ftp/ftps-implicit', 'sftp/sftp', 'smb-client/smb-client', 'webdav/nextcloud',
+        'webdav/owncloud', 'webdav/webdav'],
+      documents: ['box/box', 'dropbox/business', 'dropbox/personal', 'egnyte/egnyte'],
+      data: ['hdfs/ezmeral', 'hdfs/httpfs', 'hdfs/knox', 'hdfs/webhdfs', 'local/beegfs', 'local/cephfs', 'local/glusterfs',
+        'local/lustre', 'local/spectrum-scale'],
+      tape: ['ltfs/ltfs'],
+    })
+  })
+
   it('places presets it does not know by their connector and kind', () => {
     const all = stores({ format: 1, connectors: [
-      { id: 'webdav', version: '1.0.0', url: 'https://e.example/w.zip', sha256: 'a'.repeat(64),
-        descriptor: { presets: [{ id: 'nextcloud', displayName: 'Nextcloud' }], capabilities: { kind: 'REMOTE_FS' } } },
+      { id: 'unheard-of', version: '1.0.0', url: 'https://e.example/w.zip', sha256: 'a'.repeat(64),
+        descriptor: { presets: [{ id: 'some-preset', displayName: 'Some preset' }], capabilities: { kind: 'REMOTE_FS' } } },
       { id: 's3', version: '1.0.0', url: 'https://e.example/s.zip', sha256: 'a'.repeat(64),
         descriptor: { presets: [{ id: 'new-store', displayName: 'New store' }], capabilities: { kind: 'OBJECT' } } },
     ] })
-    expect(findStore(all, 'webdav')!.group.id).toBe('other')
+    expect(findStore(all, 'unheard-of')!.group.id).toBe('other')
     expect(findStore(all, 's3', 'new-store')!.group.id).toBe('self-hosted')
   })
 
