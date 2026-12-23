@@ -60,6 +60,7 @@
         <module>connectors/smb</module>
         <module>connectors/webdav</module>
         <module>connectors/s3</module>
+        <module>connectors/ftp</module>
         <module>connectors/gcs</module>
         <module>connectors/smb-client</module>
         <module>connectors/azure-blob</module>
@@ -82,6 +83,8 @@
         <aws-sdk.version>2.32.16</aws-sdk.version>
         <google-cloud-libraries.version>26.95.0</google-cloud-libraries.version>
         <azure-sdk.version>1.3.10</azure-sdk.version>
+        <commons-net.version>3.13.0</commons-net.version>
+        <ftpserver.version>1.2.1</ftpserver.version>
         <jackson.version>2.19.2</jackson.version>
         <junit.version>5.12.2</junit.version>
         <smbj.version>0.15.0</smbj.version>
@@ -137,6 +140,16 @@
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-databind</artifactId>
                 <version>${jackson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-net</groupId>
+                <artifactId>commons-net</artifactId>
+                <version>${commons-net.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.ftpserver</groupId>
+                <artifactId>ftpserver-core</artifactId>
+                <version>${ftpserver.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.assertj</groupId>
