@@ -63,6 +63,7 @@
         <module>connectors/azure-blob</module>
         <module>connectors/sharepoint</module>
         <module>connectors/google-drive</module>
+        <module>connectors/egnyte</module>
         <module>connectors/databricks</module>
         <module>connectors/ltfs</module>
         <module>connectors/hdfs</module>
