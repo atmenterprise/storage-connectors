@@ -64,6 +64,7 @@
         <module>connectors/sharepoint</module>
         <module>connectors/google-drive</module>
         <module>connectors/databricks</module>
+        <module>connectors/ltfs</module>
         <module>connectors/hdfs</module>
         <module>ui</module>
     </modules>
