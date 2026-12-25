@@ -102,6 +102,15 @@ public interface Connector extends AutoCloseable {
     void delete(String path) throws IOException;
 
     /**
+     * Deletes the directory at {@code path} if it is empty, and returns whether it did. Files, links, the connection
+     * root and directories with any content are left in place. Connectors without real directories, and those built
+     * before this method, return {@code false}. Since API 1.3.
+     */
+    default boolean deleteEmptyDirectory(String path) throws IOException {
+        return false;
+    }
+
+    /**
      * Replaces the file at {@code path} with a stub pointing at {@code reference}, then runs {@code commit}. If
      * the commit fails, the original file is put back. Only for connectors whose
      * {@link ConnectorCapabilities#stub()} is not {@link StubStrategy#NONE}.

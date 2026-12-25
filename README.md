@@ -145,13 +145,14 @@ Koonj installs bundles from the signed catalog index; [catalog/README.md](catalo
 - **`ScannedFileInfo.lastAccessedAt`** (API 1.2) is when a file was last read. It is `null` where listings do not
   report it: only `local`, `smb`, `hdfs`, `sftp`, `smb-client` and `ltfs` set it. Reading a file can change it, so it
   never means the content changed.
+- **`deleteEmptyDirectory(path)`** (API 1.3) removes a directory that has no content. `local`, `smb` and `sftp`
+  support it; others return `false`.
 - **`CredentialMaterial`** carries already-resolved credentials. Connectors never see wrapping keys, KMS or secret
   stores, and read secrets through `Secrets.current()` each time they need them, so hosts can rotate them.
 - **`ConnectorContext`** gives connectors a logger, metrics, their own settings (for example S3
   `max-connections`) and a host allow-list check. Connectors do not read environment variables.
 
-The API has its own semantic version, `ConnectorApi.VERSION`, currently 1.2; connectors have been built against it
-since release 0.1.2. A host runs connectors built against the same major version and an equal or lower minor version.
+The API has its own semantic version, `ConnectorApi.VERSION`, currently 1.3. A host runs connectors built against the same major version and an equal or lower minor version.
 
 ## Repository layout
 

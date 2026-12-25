@@ -103,6 +103,19 @@ class LocalConnectorTest {
     }
 
     @Test
+    void deletesEmptyDirectoriesButNeverLinksOrTheRoot() throws IOException {
+        Path empty = Files.createDirectory(root.resolve("empty"));
+        Path link = Files.createSymbolicLink(root.resolve("link"), empty);
+        assertThat(connector().deleteEmptyDirectory("link")).isFalse();
+        assertThat(connector().deleteEmptyDirectory("empty")).isTrue();
+        assertThat(empty).doesNotExist();
+        assertThat(Files.isSymbolicLink(link)).isTrue();
+        Files.delete(link);
+        assertThat(connector().deleteEmptyDirectory("")).isFalse();
+        assertThat(root).exists();
+    }
+
+    @Test
     void rejectsRelativeRootsCredentialsAndMissingDirectories() throws IOException {
         var provider = new LocalConnectorProvider();
         assertThat(provider.validate(ConnectionConfig.of("relative/path", AccessRole.READ), CredentialMaterial.none()))

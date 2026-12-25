@@ -724,6 +724,19 @@ final class SftpConnector implements Connector {
         remove(path);
     }
 
+    @Override
+    public boolean deleteEmptyDirectory(String path) throws IOException {
+        requireFilePath(path);
+        Entry entry = lookup(path);
+        if (entry == null || entry.type() != EntryType.DIRECTORY) return false;
+        // Servers report a directory with content as a generic failure, so look before asking.
+        boolean[] empty = {true};
+        list(path, (child, ignored) -> empty[0] = false);
+        if (!empty[0]) return false;
+        change("delete", sftp -> sftp.rmdir(absolute(path)));
+        return true;
+    }
+
     /** Removes a file or link if it is there. */
     private void remove(String path) throws IOException {
         Change removal = sftp -> sftp.remove(absolute(path));

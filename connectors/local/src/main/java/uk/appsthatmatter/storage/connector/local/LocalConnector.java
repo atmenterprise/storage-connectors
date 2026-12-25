@@ -19,8 +19,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
@@ -453,6 +455,19 @@ public class LocalConnector implements Connector {
         Path path = resolve(root(), relativePath);
         if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) throw new IOException("Expected a regular file");
         Files.delete(path);
+    }
+
+    @Override
+    public boolean deleteEmptyDirectory(String relativePath) throws IOException {
+        Path root = root();
+        Path path = resolve(root, relativePath);
+        if (path.equals(root) || !Files.isDirectory(path, NOFOLLOW_LINKS)) return false;
+        try {
+            Files.delete(path);
+            return true;
+        } catch (DirectoryNotEmptyException | NoSuchFileException kept) {
+            return false;
+        }
     }
 
     private static Path stub(Path path) {
