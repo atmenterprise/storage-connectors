@@ -14,6 +14,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -135,8 +136,8 @@ final class FakeBox implements AutoCloseable {
     }
 
     private static String now() {
-        // Box reports offsets rather than UTC.
-        return OffsetDateTime.now(ZoneOffset.ofHours(-8)).truncatedTo(ChronoUnit.SECONDS).toString();
+        // Box reports offsets rather than UTC. toString() would leave out the seconds when they are zero.
+        return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(OffsetDateTime.now(ZoneOffset.ofHours(-8)).truncatedTo(ChronoUnit.SECONDS));
     }
 
     private static boolean use(AtomicInteger fault) {
