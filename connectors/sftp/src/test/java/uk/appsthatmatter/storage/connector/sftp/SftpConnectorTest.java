@@ -182,6 +182,15 @@ class SftpConnectorTest {
     }
 
     @Test
+    void deletesEmptyDirectories() throws IOException {
+        Files.createDirectories(root.resolve("a/b"));
+        assertThat(connector.deleteEmptyDirectory("a")).isFalse();
+        assertThat(connector.deleteEmptyDirectory("a/b")).isTrue();
+        assertThat(connector.deleteEmptyDirectory("a")).isTrue();
+        assertThat(root.resolve("a")).doesNotExist();
+    }
+
+    @Test
     void replacesAFileThatAppearsWhileWriting() throws IOException {
         var appeared = new AtomicBoolean();
         server.onRename = (from, to) -> {

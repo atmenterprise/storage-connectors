@@ -162,6 +162,23 @@ public abstract class ConnectorConformanceTest {
         assertThat(connector.stat(file)).isEmpty();
     }
 
+    @Test
+    protected void deletesOnlyEmptyDirectories() throws IOException {
+        Connector connector = open(AccessRole.READ_WRITE);
+        String directory = path("emptied");
+        String file = directory + "/file.txt";
+        connector.write(file, bytes("x"), 1, WriteOptions.DEFAULT);
+
+        assertThat(connector.deleteEmptyDirectory(directory)).as("a directory with content is kept").isFalse();
+        assertThat(connector.deleteEmptyDirectory(file)).as("a file is kept").isFalse();
+        assertThat(read(connector, file, 1)).isEqualTo("x");
+        assertThat(connector.deleteEmptyDirectory(path("missing"))).isFalse();
+
+        connector.delete(file);
+        // Connectors may not support this, but must not claim a deletion that did not happen.
+        if (connector.deleteEmptyDirectory(directory)) assertThat(connector.stat(directory)).isEmpty();
+    }
+
     /** Larger than the in-memory limits connectors commonly use, so staged and multipart paths are exercised. */
     @Test
     protected void transfersLargeFilesIntact() throws IOException {

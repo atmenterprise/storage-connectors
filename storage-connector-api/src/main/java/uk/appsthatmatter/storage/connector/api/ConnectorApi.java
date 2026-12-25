@@ -11,7 +11,7 @@ import uk.appsthatmatter.storage.connector.api.descriptor.ConnectorDescriptor;
  */
 public final class ConnectorApi {
     public static final int MAJOR = 1;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
     public static final String VERSION = MAJOR + "." + MINOR;
 
     private ConnectorApi() {}
